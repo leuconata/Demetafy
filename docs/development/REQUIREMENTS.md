@@ -20,3 +20,5 @@ Provisional carry-forward IDs; reconcile with the D01 detailed register (92 requ
 | DEM-015 | Integration / regression / acceptance | Integration and frontend verification; native and user acceptance open |
 
 Existing upstream audit remains authoritative for upstream quality findings, including WB-03 and WB-34. Do not close these from frontend test results.
+
+D02.3 supplements DEM-005 and DEM-015 with native ZIP-audit, preview-isolation, sidecar checksum and Windows NSIS build gates; see NATIVE_WINDOWS.md. Windows 10 runtime and owner acceptance remain separate.

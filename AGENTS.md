@@ -2,7 +2,7 @@
 
 ## Baseline and governance
 - Original upstream baseline: a6bfa27524f5cdc853fc3475c42cbcbfed0f3506. Preserve the original main branch. Work only on an isolated feature branch; never merge, tag an accepted release, or publish an installer without explicit project-owner approval.
-- Enhancement sequence: D01 performance, D02 discovery, D02.1 layout/integrity, D02.2 integration. Preserve working Facebook and Instagram functionality; distinguish preview, implemented, automated-test verified, Windows-runtime verified and user-accepted.
+- Enhancement sequence: D01 performance, D02 discovery, D02.1 layout/integrity, D02.2 integration, D02.3 native Windows preview. Preserve working Facebook and Instagram functionality; distinguish preview, implemented, automated-test verified, Windows-runtime verified and user-accepted.
 - Read CONTRIBUTING.md, SECURITY.md, CLAUDE.md and applicable .claude/rules before modifying source. Preserve AGPL licensing and attribution; use synthetic fixtures only. Never commit private archives, messages, media, cookies, tokens, database files or logs.
 - Keep the production identifier com.demetafy.app and preview identifier com.demetafy.discovery separate. Back up data before migrations; never copy or write production archive data during development. No schema or source-file mutations without explicit approval.
 - Maintain docs/development/STATUS.md and REQUIREMENTS.md, and test evidence in each change. Record any limitations, regressions, decisions and unresolved issues. Provide the owner with PDF and editable DOCX discussion/release records and CRLF Windows text release notes.

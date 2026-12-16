@@ -1,0 +1,15 @@
+Demetafy Discovery Preview D02.3 - Windows x64 candidate
+17 December 2026
+Development preview only - not accepted and not code signed.
+Base: D02.2 integrated branch; main preserved. Product version 0.1.0.
+Installer: current Windows user NSIS; distinct Discovery Preview display name.
+Data identifier: com.demetafy.discovery. Preview guard rejects production ID/path.
+Do not install over the production application. Back up any existing discovery index before testing.
+Confirm the preview database is under %APPDATA%\com.demetafy.discovery\index.sqlite
+before importing any archive. Use a synthetic test archive first.
+Verify SHA256SUMS.txt against the installer using Get-FileHash -Algorithm SHA256.
+Check GitHub Actions run and source commit in BUILD.txt; do not bypass security warnings.
+The yt-dlp sidecar is pinned to 2026.12.12; upstream asset and notices hash checked in CI.
+No personal data, dependency upgrades, schema changes or production archive writes.
+Native test/build results must be verified against the linked workflow before use.
+Windows 10 installation/runtime and user acceptance remain unverified.

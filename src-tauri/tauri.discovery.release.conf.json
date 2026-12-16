@@ -1,0 +1,32 @@
+{
+  "identifier": "com.demetafy.discovery",
+  "productName": "Demetafy Discovery Preview",
+  "mainBinaryName": "demetafy-discovery",
+  "app": {
+    "windows": [
+      {
+        "title": "Demetafy Discovery Preview - D02.3",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ]
+  },
+  "bundle": {
+    "targets": [
+      "nsis"
+    ],
+    "resources": {
+      "binaries/yt-dlp-notices/": "yt-dlp-notices/",
+      "../LICENSE": "DEMETAFY_LICENSE.txt"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

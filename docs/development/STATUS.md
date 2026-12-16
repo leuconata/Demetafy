@@ -31,3 +31,6 @@ Node 24.24.0; locked dependency versions. pnpm 11.25 downloaded dependencies and
 - D02.2-T07: verify original D01, D02 and D02.1 UI acceptance tests and owner approval - open.
 
 Windows frontend-only GitHub Actions workflow proposed in integration branch; successful workflow run is not claimed. Native gates, privacy-safe diagnostics, original WB-03/WB-34, and outstanding enhancement requirements remain open. The audit does not prove ZIP completeness, decode media or repair references.
+
+## D02.3 - Windows native CI
+D02.2 frontend workflow passed on Windows on push and PR; evidence is in PR #1. Native preview workflow now configured; execution evidence recorded in the PR after the run. Explicit discovery-only guard and six new native regression tests added. See NATIVE_WINDOWS.md for acceptance gates. Native installer remains an unsigned test candidate until owner validation.
