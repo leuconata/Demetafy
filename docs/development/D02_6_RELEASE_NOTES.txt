@@ -1,0 +1,7 @@
+Demetafy D02.6 development preview — 17 December 2026
+Product 0.1.0; schema 8. Install only after native CI passes; unsigned preview, separate from production.
+Settings > Backup & recovery: catalogue, verify, open, daily/weekly startup backups, retention review (never automatically deletes).
+Restore: restart into recovery mode, close older instances, select a completed same-app backup set, verify and confirm. Safety snapshot first. Database requires healthy matching-schema live index; config only/both supported. Avatar network access remains disabled after configuration restore.
+Facebook Posts > Export, print and validate posts: choose all matching or checked matching. HTML/CSV/JSON; print opens local A4 HTML, Ctrl+P or Save as PDF. Media paths only, not embedded. Validate up to 100 unique media references; image decode, video first frame, unsupported/failed/timeout/cancelled, JSON evidence. Full playback and CRC not proven.
+Windows 10 acceptance: use disposable synthetic archive/index; export and print, validate valid/missing/unsupported media, make backup/change/recover and compare; confirm safety snapshot and original ZIPs unchanged. Never test restore on the only copy.
+Frontend tests 279 passed; native CI and actual Windows installation/printing/decoding pending.

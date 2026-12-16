@@ -1,0 +1,8 @@
+Demetafy D02.2 development preview
+Date: 17 December 2026
+Baseline: a6bfa27524f5cdc853fc3475c42cbcbfed0f3506
+D01, D02 and D02.1 patches applied sequentially.
+Frontend: 270 tests passed; typecheck, lint and Vite build passed.
+Rust/Windows native build and acceptance outstanding.
+Original main must remain unchanged; no installer or accepted release.
+Keep production data separate and use synthetic test archives.

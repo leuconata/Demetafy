@@ -1,12 +1,44 @@
 mod archive;
+mod backup;
+mod post_export;
 mod avatars;
 mod db;
 mod downloader;
 mod downloads;
 mod media;
+mod integrity;
 
 use std::sync::Mutex;
 use tauri::Manager;
+
+#[cfg(feature = "discovery-preview")]
+fn validate_discovery_data_dir(identifier: &str, dir: &std::path::Path) -> Result<(), &'static str> {
+    if identifier != "com.demetafy.discovery"
+        || dir.file_name().and_then(|name| name.to_str()) != Some("com.demetafy.discovery")
+    {
+        return Err("Discovery preview refused a non-discovery data directory");
+    }
+    Ok(())
+}
+
+#[cfg(all(test, feature = "discovery-preview"))]
+mod discovery_isolation_tests {
+    use super::*;
+    #[test]
+    fn preview_config_has_expected_identifier_and_distinct_binary() {
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        assert_eq!(context.config().identifier, "com.demetafy.discovery");
+        assert_eq!(context.config().main_binary_name.as_deref(), Some("demetafy-discovery"));
+    }
+    #[test]
+    fn accepts_only_discovery_identifier_and_directory() {
+        use std::path::Path;
+        assert!(validate_discovery_data_dir("com.demetafy.discovery", Path::new("root/com.demetafy.discovery")).is_ok());
+        assert!(validate_discovery_data_dir("com.demetafy.app", Path::new("root/com.demetafy.discovery")).is_err());
+        assert!(validate_discovery_data_dir("com.demetafy.discovery", Path::new("root/com.demetafy.app")).is_err());
+        assert!(validate_discovery_data_dir("com.demetafy.discovery", Path::new("root/com.demetafy.discovery-other")).is_err());
+    }
+}
 
 /// Dev-only: the WebView forwards `console`/errors here so frontend failures
 /// show up in the terminal log without opening devtools. Gated by import.meta.env.DEV
@@ -38,15 +70,14 @@ pub fn run() {
 
             // Open the index in the per-user app data dir and apply migrations.
             let dir = app.path().app_data_dir()?;
+            // Fail before creating directories or opening the database if a
+            // discovery build was accidentally compiled with production config.
+            #[cfg(feature = "discovery-preview")]
+            validate_discovery_data_dir(&app.config().identifier, &dir)
+                .map_err(std::io::Error::other)?;
             std::fs::create_dir_all(&dir)?;
-            let db_path = dir.join("index.sqlite");
-            let conn = db::open(
-                db_path
-                    .to_str()
-                    .ok_or("app data dir path is not valid UTF-8")?,
-            )?;
-            log::info!("demetafy index: {}", db_path.display());
-            app.manage(db::Db(Mutex::new(conn)));
+            let instance = backup::instance_guard(&dir).map_err(std::io::Error::other)?;
+            app.manage(backup::Startup { dir, lock: Mutex::new(()), last: Mutex::new(None), _instance: Mutex::new(instance) });
             app.manage(archive::Archives::default());
             app.manage(media::MediaArchive::default());
             app.manage(downloader::DownloadEngine::default());
@@ -54,6 +85,15 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            backup::startup_status,
+            backup::initialize_index,
+            backup::cancel_startup,
+            backup::create_backup,
+            backup::backup_locations,
+            backup::open_data_folder,
+            backup::list_backups, backup::verify_backup, backup::open_backup_folder,
+            backup::exit_for_recovery, backup::restore_before_startup, backup::scheduled_backup,
+            post_export::save_post_export,
             archive::archive_open,
             archive::archive_list_entries,
             archive::archive_read_text,
@@ -91,6 +131,8 @@ pub fn run() {
             downloader::cancel_downloads,
             downloader::retry_failed_downloads,
             dev_log,
+            integrity::audit_post_media,
+            integrity::registered_parts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

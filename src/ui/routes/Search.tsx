@@ -1,7 +1,8 @@
-import { createMemo, createResource, For, Show, type JSX } from 'solid-js';
+import { createMemo, createResource, createSignal, For, Show, type JSX } from 'solid-js';
 import { A, useSearchParams } from '@solidjs/router';
 import { EmptyState } from '../components/EmptyState';
-import { fetchSearch, type SearchResult } from '../lib/queries';
+import { fetchSearch, fetchPosts, type SearchResult } from '../lib/queries';
+import { words, postWords } from '../lib/postDiscovery';
 import { useApp } from '../state/app';
 import PageHeader from '../components/PageHeader';
 import { SkeletonList } from '../components/Skeleton';
@@ -40,6 +41,14 @@ export default function Search(): JSX.Element {
     return (Array.isArray(raw) ? raw[0] : raw) ?? '';
   };
 
+  const [facets,setFacets] = createSignal(['post','message','saved','repost']);
+  const [postResults] = createResource(() => ({id:app.activeArchiveId(), service:app.activeService()}),
+    ({id,service}) => service === 'facebook' && id !== null ? fetchPosts(id) : Promise.resolve([]));
+  const matches = createMemo(() => {
+    const terms = words(query());
+    if (!terms.length || !facets().includes('post')) return [];
+    return (postResults() ?? []).filter(p => { const tokens = new Set(postWords(p)); return terms.every(t=>tokens.has(t)); });
+  });
   const [results] = createResource(
     () => ({ q: query(), id: app.activeArchiveId() }),
     ({ q, id }) =>
@@ -54,6 +63,7 @@ export default function Search(): JSX.Element {
   const groups = createMemo(() => {
     const byKind = new Map<string, SearchResult[]>();
     for (const r of resultList()) {
+      if (!facets().includes(r.kind)) continue;
       const arr = byKind.get(r.kind) ?? [];
       arr.push(r);
       byKind.set(r.kind, arr);
@@ -61,7 +71,7 @@ export default function Search(): JSX.Element {
     return KIND_ORDER.filter((k) => byKind.has(k)).map((k) => ({ kind: k, items: byKind.get(k)! }));
   });
 
-  const total = (): number => resultList().length;
+  const total = (): number => groups().reduce((n,g)=>n+g.items.length,0)+matches().length;
 
   return (
     <div class="flex h-full flex-col">
@@ -70,12 +80,13 @@ export default function Search(): JSX.Element {
           title="Search"
           description={
             !query()
-              ? 'Search messages, saved posts, and reposts from the bar above.'
+              ? 'Search Facebook posts, messages, saved posts, and reposts from the bar above.'
               : results.loading
                 ? `Searching for “${query()}”…`
                 : `${total().toLocaleString()} result${total() === 1 ? '' : 's'} for “${query()}”`
           }
         />
+        <div class="flex flex-wrap gap-3 text-sm"><For each={['post','message','saved','repost']}>{kind=><label><input type="checkbox" checked={facets().includes(kind)} onChange={e=>setFacets(old=>e.currentTarget.checked?[...old,kind]:old.filter(k=>k!==kind))}/> {kind==='post'?'Facebook posts':KIND_LABEL[kind]}</label>}</For></div>
       </div>
 
       <div class="min-h-0 flex-1 overflow-y-auto px-8 py-5">
@@ -89,7 +100,7 @@ export default function Search(): JSX.Element {
             />
           }
         >
-          <Show when={!results.loading} fallback={<SkeletonList rows={6} rowClass="h-20" />}>
+          <Show when={!results.loading && !postResults.loading} fallback={<SkeletonList rows={6} rowClass="h-20" />}>
             <Show
               when={total() > 0}
               fallback={
@@ -100,6 +111,13 @@ export default function Search(): JSX.Element {
                 />
               }
             >
+              <Show when={matches().length > 0}>
+                <section class="mb-8"><h2 class="mb-3 text-sm text-muted">Facebook posts ({matches().length})</h2>
+                  <p class="text-xs text-muted">First 100 matches; open Posts for the complete filtered list.</p>
+                  <A class="text-accent" href={`/posts?q=${encodeURIComponent(query())}`}>Open all matching posts</A>
+                  <For each={matches().slice(0,100)}>{p=><A class="block rounded border border-border p-3 my-2" href={`/posts?q=${encodeURIComponent(query())}&post=${p.id}`}><span class="text-xs text-muted">{formatArchiveTimestamp(p.createdAt)}</span><p class="line-clamp-2">{p.title || p.text}</p></A>}</For>
+                </section>
+              </Show>
               <For each={groups()}>
                 {(g) => (
                   <section class="mb-8">

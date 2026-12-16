@@ -12,6 +12,9 @@ rust-version = "1.77.2"
 name = "demetafy_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+discovery-preview = []
+
 [build-dependencies]
 tauri-build = { version = "2.6.2", features = [] }
 
@@ -23,7 +26,7 @@ tauri = { version = "2.11.2", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
-rusqlite = { version = "0.39.0", features = ["bundled"] }
+rusqlite = { version = "0.39.0", features = ["bundled", "backup"] }
 zip = "4.2.0"
 # Download-engine backoff (`tokio::time::sleep`). Already pulled in transitively
 # by tauri; named here only so the engine can use the `time` driver directly.

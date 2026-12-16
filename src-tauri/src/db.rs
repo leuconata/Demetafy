@@ -26,7 +26,7 @@ const MIGRATION_0005: &str = include_str!("../migrations/0005_repost_downloads.s
 const MIGRATION_0006: &str = include_str!("../migrations/0006_archive_parts.sql");
 const MIGRATION_0007: &str = include_str!("../migrations/0007_facebook_content.sql");
 const MIGRATION_0008: &str = include_str!("../migrations/0008_avatars.sql");
-const SCHEMA_VERSION: i64 = 8;
+pub const SCHEMA_VERSION: i64 = 8;
 
 /// Open (or create) the index at `path` and apply migrations. `:memory:` is
 /// supported for tests. Mirrors openDb() in src/storage/db.ts.
@@ -37,45 +37,51 @@ const SCHEMA_VERSION: i64 = 8;
 /// pick up the later `ALTER TABLE ADD COLUMN`s (0002, 0003, 0007). `ADD COLUMN`
 /// is NOT idempotent, so each must stay behind the version gate.
 pub fn open(path: &str) -> rusqlite::Result<Connection> {
-    let conn = if path == ":memory:" {
+    let mut conn = if path == ":memory:" {
         Connection::open_in_memory()?
     } else {
         Connection::open(path)?
     };
+    let initial: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if !(0..=SCHEMA_VERSION).contains(&initial) { return Err(rusqlite::Error::InvalidQuery); }
     if path != ":memory:" {
         conn.execute_batch("PRAGMA journal_mode = WAL;")?;
     }
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
 
-    let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    // Roll back the entire migration sequence and version marker on failure.
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if !(0..=SCHEMA_VERSION).contains(&version) { return Err(rusqlite::Error::InvalidQuery); }
     if version < 1 {
-        conn.execute_batch(MIGRATION_0001)?;
+        tx.execute_batch(MIGRATION_0001)?;
     }
     if version < 2 {
-        conn.execute_batch(MIGRATION_0002)?;
+        tx.execute_batch(MIGRATION_0002)?;
     }
     if version < 3 {
-        conn.execute_batch(MIGRATION_0003)?;
+        tx.execute_batch(MIGRATION_0003)?;
     }
     if version < 4 {
-        conn.execute_batch(MIGRATION_0004)?;
+        tx.execute_batch(MIGRATION_0004)?;
     }
     if version < 5 {
-        conn.execute_batch(MIGRATION_0005)?;
+        tx.execute_batch(MIGRATION_0005)?;
     }
     if version < 6 {
-        conn.execute_batch(MIGRATION_0006)?;
+        tx.execute_batch(MIGRATION_0006)?;
     }
     if version < 7 {
-        conn.execute_batch(MIGRATION_0007)?;
+        tx.execute_batch(MIGRATION_0007)?;
     }
     if version < 8 {
-        conn.execute_batch(MIGRATION_0008)?;
+        tx.execute_batch(MIGRATION_0008)?;
     }
     if version < SCHEMA_VERSION {
         // PRAGMA can't take a bound param; SCHEMA_VERSION is a trusted constant.
-        conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION};"))?;
+        tx.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION};"))?;
     }
+    tx.commit()?;
     Ok(conn)
 }
 
@@ -2449,6 +2455,24 @@ mod tests {
             .query_row("SELECT count(*) FROM archive_parts", [], |r| r.get(0))
             .unwrap();
         assert_eq!(part_count, 2, "re-ingest must not duplicate archive_parts");
+    }
+
+    #[test]
+    fn failing_migration_rolls_back_partial_column_and_version() {
+        let path = std::env::temp_dir().join(format!("demetafy-failed-migration-{}.sqlite", std::process::id()));
+        let c = Connection::open(&path).unwrap();
+        c.execute_batch(MIGRATION_0001).unwrap();
+        // The second ALTER fails, so the first ALTER must be rolled back too.
+        c.execute_batch("ALTER TABLE saved_items ADD COLUMN local_path TEXT; PRAGMA user_version=1;").unwrap();
+        drop(c);
+        assert!(open(path.to_str().unwrap()).is_err());
+        let c = Connection::open(&path).unwrap();
+        let version: i64 = c.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        let columns: i64 = c.query_row("SELECT count(*) FROM pragma_table_info('saved_items') WHERE name='download_status'", [], |r| r.get(0)).unwrap();
+        assert_eq!(version, 1);
+        assert_eq!(columns, 0);
+        drop(c);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

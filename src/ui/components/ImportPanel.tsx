@@ -98,9 +98,9 @@ export function ImportPanel(props: { compact?: boolean }): JSX.Element {
       setError({ title: prepared.title, body: prepared.body });
       return;
     }
-    if (prepared.needsConfirmation) {
+    if (prepared.needsConfirmation || prepared.paths.length === 1) {
       const confirmed = await confirmDialog(
-        `Only continue if Meta's download page/email showed this same total (for example, “File ${prepared.paths.length} of ${prepared.paths.length}”) and you've selected every .zip from this export.`,
+        `Selected ${prepared.paths.length} ZIP file(s). Facebook may split a download into multiple ZIPs. Select every part of the same download together, or media may be unavailable. Continue only if this is the complete set.`,
         {
           title: `Import ${prepared.label}?`,
           kind: "warning",

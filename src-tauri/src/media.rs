@@ -411,7 +411,7 @@ fn resolve_paths<R: Runtime>(
     app: &tauri::AppHandle<R>,
     archive_id: Option<i64>,
 ) -> Result<Vec<String>, String> {
-    let db = app.state::<Db>();
+    let db = app.try_state::<Db>().ok_or("Index is not initialized")?;
     let conn = db.0.lock().map_err(|e| e.to_string())?;
     let resolved_archive_id: i64 = conn
         .query_row(

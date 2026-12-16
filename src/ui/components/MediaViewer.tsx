@@ -78,7 +78,10 @@ export function MediaViewer(): JSX.Element {
   const reduced = prefersReducedMotion();
   const cur = createMemo(() => viewer.state.items[viewer.state.index]);
   const resolved = createMemo(() => resolveItem(cur()));
-  const nextResolved = createMemo(() => resolveItem(viewer.state.items[viewer.state.index + 1]));
+  const nextResolved = createMemo(() => {
+    const next = viewer.state.items[viewer.state.index + 1];
+    return cur()?.onDemand || next?.onDemand ? undefined : resolveItem(next);
+  });
   const count = () => viewer.state.items.length;
 
   const status = () => {
@@ -378,7 +381,7 @@ export function MediaViewer(): JSX.Element {
                         ref={(el) => (videoEl = el)}
                         src={r().src}
                         poster={r().poster}
-                        autoplay={app.autoplay() && !reduced}
+                        autoplay={!cur()?.onDemand && app.autoplay() && !reduced}
                         controls
                         muted={muted()}
                         onLoadedMetadata={(e) => measure(e.currentTarget)}
