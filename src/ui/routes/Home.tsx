@@ -1,3 +1,4 @@
+import SourceIntegrity from '../components/SourceIntegrity';
 import { For, Show, type JSX } from 'solid-js';
 import { A } from '@solidjs/router';
 import { useApp } from '../state/app';
@@ -143,6 +144,7 @@ export default function Home(): JSX.Element {
             service={app.activeService() ?? undefined}
           />
         </div>
+        <SourceIntegrity />
         <Surface class="mt-6 !p-5" title="Imported archive">
           <dl class="mt-3 grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
             <dt class="text-muted">Service</dt>

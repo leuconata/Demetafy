@@ -11,7 +11,7 @@ import { useApp } from '../state/app';
 import { viewer, type ViewerItem } from '../state/viewer';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
-import { DEFAULT_STOP_WORDS, words, postWords, keywordCounts, postDate, dayKey, nearAnniversary } from '../lib/postDiscovery';
+import { DEFAULT_STOP_WORDS, words, postWords, keywordCounts, postDate, dayKey, nearAnniversary, compileExpression } from '../lib/postDiscovery';
 import { DATE_UNAVAILABLE, formatArchiveTimestamp } from '../lib/presentation';
 
 function fmtSize(bytes: number | null): string {
@@ -56,13 +56,18 @@ function FacebookPosts(): JSX.Element {
   const [from, setFrom] = createSignal('');
   const [to, setTo] = createSignal('');
   const [radius, setRadius] = createSignal(-1);
-  const [selectedWords, setSelectedWords] = createSignal<string[]>([]);
+  const [keyword, setKeyword] = createSignal('');
+  const [side, setSide] = createSignal(localStorage.getItem('demetafy.discovery.side') ?? 'right');
+  const [width, setWidth] = createSignal(Number(localStorage.getItem('demetafy.discovery.width')) || 320);
+  const [collapsed, setCollapsed] = createSignal(localStorage.getItem('demetafy.discovery.collapsed') === 'true');
+  createEffect(() => { localStorage.setItem('demetafy.discovery.side', side()); localStorage.setItem('demetafy.discovery.width', String(width())); localStorage.setItem('demetafy.discovery.collapsed', String(collapsed())); });
+  const expression = createMemo(() => { try { return { test: compileExpression(query()), error: '' }; } catch(e) { return { test: () => false, error: String(e) }; } });
   const [stop, setStop] = createSignal(localStorage.getItem('demetafy.discovery.stop') ?? DEFAULT_STOP_WORDS.join(' '));
   const [keywordFilter, setKeywordFilter] = createSignal('');
   const [mode, setMode] = createSignal(localStorage.getItem('demetafy.discovery.media') ?? 'auto');
   const [context, setContext] = createSignal<number | null>(null);
   const [visible, setVisible] = createSignal<Set<number>>(new Set());
-  const indexed = createMemo(() => allPosts().map(post => ({ post, tokens: new Set(postWords(post)), date: postDate(post.createdAt) })));
+  const indexed = createMemo(() => allPosts().map(post => ({ post, tokens: new Set(postWords(post)), text: postWords(post).join(' '), date: postDate(post.createdAt) })));
   const keywords = createMemo(() => keywordCounts(allPosts(), words(stop())));
   const postList = createMemo(() => {
     const anchor = context();
@@ -70,8 +75,7 @@ function FacebookPosts(): JSX.Element {
       const i = allPosts().findIndex(p => p.id === anchor);
       return i < 0 ? [] : allPosts().slice(Math.max(0,i-5),i+6);
     }
-    const terms = [...words(query()), ...selectedWords()];
-    return indexed().filter(({tokens,date}) => terms.every(t => tokens.has(t)) &&
+    return indexed().filter(({tokens,text,date}) => expression().test(tokens,text) &&
       (!month() || date.getMonth()+1 === Number(month())) && (!year() || date.getFullYear() === Number(year())) &&
       (!from() || dayKey(date) >= from()) && (!to() || dayKey(date) <= to()) &&
       (radius() < 0 || nearAnniversary(date,new Date(),radius()))).map(x => x.post);
@@ -124,8 +128,12 @@ function FacebookPosts(): JSX.Element {
     );
 
   return (
-    <div class="flex h-full flex-col">
-      <div class="shrink-0 px-8 pt-5">
+    <div class="flex h-full min-h-0" style={{ 'flex-direction': side() === 'left' ? 'row' : 'row-reverse' }}>
+      <aside class="shrink-0 overflow-y-auto border border-border p-3" style={{width: collapsed() ? '48px' : `min(${width()}px, 45%)`}}>
+        <button class="text-accent" onClick={()=>setCollapsed(!collapsed())}>{collapsed()?'☰':'Hide search'}</button>
+        <Show when={!collapsed()}>
+        <div class="my-2 flex flex-wrap gap-2"><button onClick={()=>setSide(side()==='left'?'right':'left')}>Move panel</button><button onClick={()=>{setWidth(320);setSide('right');}}>Reset layout</button></div>
+        <label class="block text-xs">Panel width <input class="w-full" type="range" min="220" max="600" value={width()} onInput={e=>setWidth(Number(e.currentTarget.value))}/></label>
         <PageHeader
           title="Posts"
           description={
@@ -134,8 +142,9 @@ function FacebookPosts(): JSX.Element {
               : `${postList().length.toLocaleString()} timeline posts`
           }
         />
-        <div class="mb-3 flex flex-wrap gap-2 text-sm">
-          <input class="rounded border border-border bg-surface p-2" placeholder="Search post words" value={query()} onInput={e=>setQuery(e.currentTarget.value)} />
+        <div class="mb-3 flex flex-col gap-3 text-sm">
+          <textarea class="rounded border border-border bg-surface p-2" rows={3} placeholder="Search words, AND, OR, NOT" value={query()} onInput={e=>setQuery(e.currentTarget.value)} />
+          <Show when={expression().error}><p role="alert" class="text-sm text-red-500">{expression().error}</p></Show>
           <select aria-label="Month" value={month()} onChange={e=>setMonth(e.currentTarget.value)}><option value="">All months</option><For each={Array.from({length:12},(_,i)=>i+1)}>{m=><option value={m}>{new Date(2000,m-1,1).toLocaleString(undefined,{month:'long'})}</option>}</For></select>
           <select aria-label="Year" value={year()} onChange={e=>setYear(e.currentTarget.value)}><option value="">All years</option><For each={[...new Set(indexed().map(x=>x.date.getFullYear()))].filter(Number.isFinite).sort((a,b)=>b-a)}>{y=><option value={y}>{y}</option>}</For></select>
           <label>From <input type="date" value={from()} onInput={e=>setFrom(e.currentTarget.value)}/></label>
@@ -144,18 +153,19 @@ function FacebookPosts(): JSX.Element {
           <button onClick={()=>setRadius(radius()===0?-1:0)}>On this day {radius()===0?'✓':''}</button>
           <label>Anniversary ± days <input type="number" min="-1" max="30" value={radius()} onChange={e=>setRadius(Math.max(-1,Math.min(30,Number(e.currentTarget.value))))}/></label>
           <button onClick={()=>{const n=postList().length;if(n)virtualizer.scrollToIndex(Math.floor(Math.random()*n),{align:'start'});}}>Random post</button>
-          <button onClick={()=>{setQuery('');setMonth('');setYear('');setFrom('');setTo('');setRadius(-1);setSelectedWords([]);setContext(null);}}>Clear filters</button>
+          <button onClick={()=>{setQuery('');setMonth('');setYear('');setFrom('');setTo('');setRadius(-1);setContext(null);}}>Clear filters</button>
           <Show when={context()!==null}><button onClick={()=>{setContext(null);requestAnimationFrame(()=>{scrollEl.scrollTop=savedScroll;});}}>Return to search</button></Show>
         </div>
         <details class="mb-3 text-sm"><summary>Keyword index ({keywords().length})</summary>
           <label>Excluded words <input class="border border-border" value={stop()} onChange={e=>setStop(e.currentTarget.value)}/></label>
           <input placeholder="Find keyword" value={keywordFilter()} onInput={e=>setKeywordFilter(e.currentTarget.value)}/>
-          <div class="max-h-32 overflow-auto flex flex-wrap gap-2"><For each={keywords().filter(([w])=>w.includes(keywordFilter().toLocaleLowerCase())).slice(0,200)}>{([w,n])=><button aria-pressed={selectedWords().includes(w)} class="border border-border rounded px-2" onClick={()=>setSelectedWords(old=>old.includes(w)?old.filter(x=>x!==w):[...old,w])}>{w} ({n}) {selectedWords().includes(w)?'✓':''}</button>}</For></div>
-          <p>Selected: {selectedWords().join(', ') || 'none'} · First 200 matching keywords shown</p>
+          <select class="w-full" aria-label="Keyword" value={keyword()} onChange={e=>setKeyword(e.currentTarget.value)}><option value="">Choose keyword</option><For each={keywords().filter(([w])=>w.includes(keywordFilter().toLocaleLowerCase())).sort((a,b)=>a[0].localeCompare(b[0]))}>{([w,n])=><option value={w}>{w} ({n})</option>}</For></select>
+          <div class="flex flex-wrap gap-2"><For each={['AND','OR','AND NOT']}>{op=><button disabled={!keyword()} onClick={()=>setQuery(old=>old.trim()?`${old} ${op} ${keyword()}`:op==='AND NOT'?`NOT ${keyword()}`:keyword())}>{op}</button>}</For></div>
         </details>
-      </div>
-
-      <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-8">
+        </Show>
+      </aside>
+      <div class="flex min-w-0 flex-1 flex-col"><div class="px-4 py-2 text-sm text-muted">{postList().length.toLocaleString()} matching posts</div>
+      <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-4">
         <Show when={!posts.loading} fallback={<SkeletonList rows={5} rowClass="h-40" />}>
           <Show
             when={postList().length > 0}
@@ -173,7 +183,7 @@ function FacebookPosts(): JSX.Element {
                   <Show when={postList()[row.index]} keyed>
                     {(post) => (
                     <div data-index={row.index} data-post-id={post.id}
-                      ref={(el) => { observer.observe(el); onCleanup(()=>{observer.unobserve(el);setVisible(old=>{const next=new Set(old);next.delete(post.id);return next;});}); queueMicrotask(() => { if (el.isConnected) virtualizer.measureElement(el); }); }}
+                      ref={(el) => { observer.observe(el); onCleanup(()=>{observer.unobserve(el);setVisible(old=>{const next=new Set(old);next.delete(post.id);return next;});}); requestAnimationFrame(() => { if (el.isConnected) virtualizer.measureElement(el); }); }}
                       style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${row.start}px)` }}
                       class="pb-4">
                     <Surface as="div" class="!p-4">
@@ -225,7 +235,7 @@ function FacebookPosts(): JSX.Element {
             </div>
           </Show>
         </Show>
-      </div>
+      </div></div>
     </div>
   );
 }

@@ -28,3 +28,38 @@ export function nearAnniversary(d: Date, today: Date, radius: number): boolean {
   const distance = Math.abs(ordinal(d)-ordinal(today));
   return Math.min(distance,366-distance) <= radius;
 }
+
+// Parse once per expression; implicit AND preserves the original word search.
+export function compileExpression(input: string): (tokens: Set<string>, text: string) => boolean {
+  type Test = (tokens: Set<string>, text: string) => boolean;
+  const lex = input.match(/"[^"]*"|[()]|[^\s()"]+/gu) ?? [];
+  if ((input.match(/"/g)?.length ?? 0) % 2) throw new Error('Unclosed quote');
+  if (lex.length > 200) throw new Error('Expression too long');
+  let i = 0;
+  const peek = () => lex[i];
+  function atom(): Test {
+    const t = lex[i++];
+    if (!t || t === ')' || t === 'AND' || t === 'OR') throw new Error('Expected a keyword');
+    if (t === 'NOT') { const a = atom(); return (w,s) => !a(w,s); }
+    if (t === '(') { const a = or(); if (lex[i++] !== ')') throw new Error('Expected closing parenthesis'); return a; }
+    const terms = words(t);
+    if (!terms.length) throw new Error('Expected a keyword');
+    if (t.startsWith('"')) { const phrase = terms.join(' '); return (_,s) => (` ${s} `).includes(` ${phrase} `); }
+    return w => terms.every(x => w.has(x));
+  }
+  function and(): Test {
+    let a = atom();
+    while (peek() && peek() !== ')' && peek() !== 'OR') {
+      if (peek() === 'AND') i++;
+      const left = a, right = atom(); a = (w,s) => left(w,s) && right(w,s);
+    }
+    return a;
+  }
+  function or(): Test {
+    let a = and();
+    while (peek() === 'OR') { i++; const left = a, right = and(); a = (w,s) => left(w,s) || right(w,s); }
+    return a;
+  }
+  if (!lex.length) return () => true;
+  const result = or(); if (i !== lex.length) throw new Error('Unexpected token'); return result;
+}

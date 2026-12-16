@@ -4,6 +4,7 @@ mod db;
 mod downloader;
 mod downloads;
 mod media;
+mod integrity;
 
 use std::sync::Mutex;
 use tauri::Manager;
@@ -91,6 +92,8 @@ pub fn run() {
             downloader::cancel_downloads,
             downloader::retry_failed_downloads,
             dev_log,
+            integrity::audit_post_media,
+            integrity::registered_parts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
