@@ -1,0 +1,33 @@
+# D02.2 - Baseline integration and verification
+Date: 2026-12-17 (Australia).
+Status: development preview; not accepted, no installer.
+
+## Source provenance
+The full 186-file upstream source tree was reconstructed from GitHub, with every blob verified. The resulting tree hash was 8dbcaa8ed9cad133c322d705767a3af8d55b14f4, exactly matching upstream commit a6bfa27524f5cdc853fc3475c42cbcbfed0f3506. The three saved enhancement patches were applied and committed sequentially with index and reverse-applicability checks and whitespace checks. Application changes: 11 files, 312 insertions, 49 deletions. No D02.2 runtime feature changes, schema modifications, dependency or version changes. Desktop version remains 0.1.0; D02.2 is a development milestone.
+
+## Test results
+| Verification | Result |
+|---|---|
+| D01, D02, D02.1 patch apply and reverse checks | Passed individually |
+| Node and UI TypeScript type checking | Passed both |
+| Existing Vitest suite | 250/250 passed |
+| Added discovery regression tests | 20/20 passed |
+| Full combined suite | 270/270 passed, 36 files |
+| ESLint | Passed |
+| Vite production frontend build | Passed, 111 modules |
+| Rust compilation / tests | Not run: cargo unavailable |
+| Tauri Windows build / installer | Not run: native toolchain and verified sidecar unavailable |
+| Native app and isolated-index acceptance | Not run |
+
+Node 24.24.0; locked dependency versions. pnpm 11.25 downloaded dependencies and passed supply-chain checks but returned ERR_PNPM_IGNORED_BUILDS (esbuild 0.28.0 lifecycle script unapproved), so the pnpm wrapper commands did not launch. The installed local tsc, vitest, eslint and vite executables were run directly, without approving or executing the blocked lifecycle script. Generated pnpm-workspace.yaml was excluded. No dependency changes committed.
+
+## Acceptance register
+- D02.2-T01: exact source baseline and original main preservation - source passed; remote main to be checked after publication.
+- D02.2-T02: apply and reverse check all three patches - passed.
+- D02.2-T03: full frontend typecheck, regression suite, lint and build - passed using direct tools.
+- D02.2-T04: build Rust + Windows installer with verified sidecar - open.
+- D02.2-T05: check preview identifier/index isolation; synthetic import and media audit, verify unavailable sources and no writes - open.
+- D02.2-T06: panel persistence, scrolling, archive switching and ResizeObserver; Facebook and Instagram regression - open.
+- D02.2-T07: verify original D01, D02 and D02.1 UI acceptance tests and owner approval - open.
+
+Windows frontend-only GitHub Actions workflow proposed in integration branch; successful workflow run is not claimed. Native gates, privacy-safe diagnostics, original WB-03/WB-34, and outstanding enhancement requirements remain open. The audit does not prove ZIP completeness, decode media or repair references.
