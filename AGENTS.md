@@ -10,3 +10,4 @@
 - Development builds using the discovery config must verify the isolated index path before importing synthetic archives. Native builds require a trusted verified yt-dlp sidecar; no unpinned download or release publication.
 
 - D02.5: every database-changing upgrade must increment the schema version and go through the pre-migration backup gate. Do not bypass startup initialization or automatically overwrite/restore a live index. Preserve configuration backup/export coverage when adding settings.
+- D02.6: never restore while the operational index state is initialized; require explicit recovery-mode confirmation, matching app/schema, verified safety snapshot. Preserve exclusive instance guard and no automated deletion. Post exports must escape untrusted text, neutralize CSV formulas, be local-only and never overwrite files. Media validation must distinguish first-frame decode from full-file integrity.

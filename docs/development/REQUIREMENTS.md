@@ -31,3 +31,14 @@ D02.3.1: DEM-015 native test compilation correction (E0283); original test and a
 | DEM-016 | Manual verified SQLite and configuration backups, access folders | Implemented; native and runtime verification pending |
 | DEM-017 | Offer pre-migration backup at startup; failure blocks migration; reject newer schema | Implemented; native and runtime verification pending |
 | DEM-018 | Offline recovery documentation and supervised rehearsal | Documented; rehearsal outstanding |
+
+## D02.6
+| ID | Requirement | Status |
+|---|---|---|
+| DEM-019 | Backup catalogue, open and manual verify | Implemented; Windows acceptance open |
+| DEM-020 | Daily/weekly startup backup and retention review | Implemented; automatic deletion deliberately excluded |
+| DEM-021 | Restore matching-schema database/config independently; safety backup first | Implemented; native and disposable rehearsal pending |
+| DEM-022 | Facebook post export all matching/checked matching in HTML/CSV/JSON | Implemented; frontend tests passed; native dialogs pending |
+| DEM-023 | A4 print and PDF via default browser | Implemented; text and references only; actual printing pending |
+| DEM-024 | Local image/first-video-frame validation, cancellation and report | Implemented; classifier/cancellation tests passed; WebView decode UAT pending |
+| DEM-025 | Media embedding, complete video decode, CRC audit and Instagram equivalent | Open |

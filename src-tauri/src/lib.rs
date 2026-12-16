@@ -1,5 +1,6 @@
 mod archive;
 mod backup;
+mod post_export;
 mod avatars;
 mod db;
 mod downloader;
@@ -75,7 +76,8 @@ pub fn run() {
             validate_discovery_data_dir(&app.config().identifier, &dir)
                 .map_err(std::io::Error::other)?;
             std::fs::create_dir_all(&dir)?;
-            app.manage(backup::Startup { dir, lock: Mutex::new(()), last: Mutex::new(None) });
+            let instance = backup::instance_guard(&dir).map_err(std::io::Error::other)?;
+            app.manage(backup::Startup { dir, lock: Mutex::new(()), last: Mutex::new(None), _instance: Mutex::new(instance) });
             app.manage(archive::Archives::default());
             app.manage(media::MediaArchive::default());
             app.manage(downloader::DownloadEngine::default());
@@ -89,6 +91,9 @@ pub fn run() {
             backup::create_backup,
             backup::backup_locations,
             backup::open_data_folder,
+            backup::list_backups, backup::verify_backup, backup::open_backup_folder,
+            backup::exit_for_recovery, backup::restore_before_startup, backup::scheduled_backup,
+            post_export::save_post_export,
             archive::archive_open,
             archive::archive_list_entries,
             archive::archive_read_text,

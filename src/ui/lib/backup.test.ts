@@ -14,3 +14,10 @@ describe('backup settings export', () => {
     expect(snapshotSettings({ getItem: () => null })).toEqual({});
   });
 });
+
+import { applyBackupSettings } from './backup';
+it('restores only known keys, removes absent settings and leaves avatar network access off',()=>{
+  const data=new Map([['other','keep'],['demetafy-autoplay','1'],['demetafy-fetch-avatars','1']]);
+  applyBackupSettings({'demetafy-theme':'dark','demetafy-fetch-avatars':'1','unknown':'ignored'},{setItem:(k,v)=>{data.set(k,v);},removeItem:k=>{data.delete(k);}});
+  expect(data.get('other')).toBe('keep');expect(data.get('demetafy-theme')).toBe('dark');expect(data.has('unknown')).toBe(false);expect(data.has('demetafy-autoplay')).toBe(false);expect(data.has('demetafy-fetch-avatars')).toBe(false);
+});

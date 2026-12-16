@@ -9,6 +9,7 @@ import { vmediaUrl } from '../lib/media';
 import { openExternal } from '../lib/external';
 import { useApp } from '../state/app';
 import { viewer, type ViewerItem } from '../state/viewer';
+import PostTools from '../components/PostTools';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
 import { DEFAULT_STOP_WORDS, words, postWords, keywordCounts, postDate, dayKey, nearAnniversary, compileExpression } from '../lib/postDiscovery';
@@ -66,6 +67,8 @@ function FacebookPosts(): JSX.Element {
   const [keywordFilter, setKeywordFilter] = createSignal('');
   const [mode, setMode] = createSignal(localStorage.getItem('demetafy.discovery.media') ?? 'auto');
   const [context, setContext] = createSignal<number | null>(null);
+  const [selected,setSelected] = createSignal<Set<number>>(new Set());
+  createEffect(()=>{app.activeArchiveId();setSelected(new Set<number>());});
   const [visible, setVisible] = createSignal<Set<number>>(new Set());
   const indexed = createMemo(() => allPosts().map(post => ({ post, tokens: new Set(postWords(post)), text: postWords(post).join(' '), date: postDate(post.createdAt) })));
   const keywords = createMemo(() => keywordCounts(allPosts(), words(stop())));
@@ -164,7 +167,7 @@ function FacebookPosts(): JSX.Element {
         </details>
         </Show>
       </aside>
-      <div class="flex min-w-0 flex-1 flex-col"><div class="px-4 py-2 text-sm text-muted">{postList().length.toLocaleString()} matching posts</div>
+      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={app.activeArchiveId()} keyed>{id=>id && <PostTools posts={postList()} selected={selected()}/>}</Show></Show><div class="px-4 py-2 text-sm text-muted">{postList().length.toLocaleString()} matching posts</div>
       <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-4">
         <Show when={!posts.loading} fallback={<SkeletonList rows={5} rowClass="h-40" />}>
           <Show
@@ -188,7 +191,7 @@ function FacebookPosts(): JSX.Element {
                       class="pb-4">
                     <Surface as="div" class="!p-4">
                       <div class="mb-3 text-xs text-muted">
-                        {formatArchiveTimestamp(post.createdAt, { explainMissing: true })}
+                        <label class="mr-3"><input type="checkbox" checked={selected().has(post.id)} onChange={e=>{const checked=e.currentTarget.checked;setSelected(old=>{const next=new Set(old);if(checked)next.add(post.id);else next.delete(post.id);return next;});}}/> Select</label>{formatArchiveTimestamp(post.createdAt, { explainMissing: true })}
                       </div>
                       <Show when={post.title}>
                         <h2 class="mb-2 text-sm font-medium text-ink">{post.title}</h2>
