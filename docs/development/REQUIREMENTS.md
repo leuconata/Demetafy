@@ -22,3 +22,5 @@ Provisional carry-forward IDs; reconcile with the D01 detailed register (92 requ
 Existing upstream audit remains authoritative for upstream quality findings, including WB-03 and WB-34. Do not close these from frontend test results.
 
 D02.3 supplements DEM-005 and DEM-015 with native ZIP-audit, preview-isolation, sidecar checksum and Windows NSIS build gates; see NATIVE_WINDOWS.md. Windows 10 runtime and owner acceptance remain separate.
+
+D02.3.1: DEM-015 native test compilation correction (E0283); original test and all acceptance gates remain required. First native CI failed before packaging; retest pending.

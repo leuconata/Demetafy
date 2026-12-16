@@ -34,3 +34,6 @@ Windows frontend-only GitHub Actions workflow proposed in integration branch; su
 
 ## D02.3 - Windows native CI
 D02.2 frontend workflow passed on Windows on push and PR; evidence is in PR #1. Native preview workflow now configured; execution evidence recorded in the PR after the run. Explicit discovery-only guard and six new native regression tests added. See NATIVE_WINDOWS.md for acceptance gates. Native installer remains an unsigned test candidate until owner validation.
+
+## D02.3.1 - Native build correction
+First native CI (run 49905090201; job 153802549236) passed frontend gates and sidecar/notice checks, then failed compiling the preview configuration test with E0283 (generic Tauri runtime not inferred). The correction explicitly types the generated context as Context<Wry>, retaining both config assertions and all isolation safeguards. No runtime feature, schema, dependency or version change. Fresh native CI must pass before packaging and Windows 10 acceptance; no installer was produced by the first run.

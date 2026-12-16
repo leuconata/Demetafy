@@ -24,7 +24,7 @@ mod discovery_isolation_tests {
     use super::*;
     #[test]
     fn preview_config_has_expected_identifier_and_distinct_binary() {
-        let context = tauri::generate_context!();
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
         assert_eq!(context.config().identifier, "com.demetafy.discovery");
         assert_eq!(context.config().main_binary_name.as_deref(), Some("demetafy-discovery"));
     }
