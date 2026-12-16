@@ -6,6 +6,7 @@ import { ImportPanel } from '../components/ImportPanel';
 import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
+import BackupPanel from '../components/BackupPanel';
 import { deleteArchive, type ArchiveAccount } from '../lib/queries';
 import { downloadDir } from '../lib/db';
 import { checkYtdlp, type YtdlpStatus } from '../lib/downloads';
@@ -268,6 +269,8 @@ export default function Settings(): JSX.Element {
             </Button>
           </div>
         </Surface>
+
+        <BackupPanel />
 
         <Surface title="Diagnostics">
           <p class="text-sm leading-6 text-muted">

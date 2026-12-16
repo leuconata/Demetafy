@@ -24,3 +24,10 @@ Existing upstream audit remains authoritative for upstream quality findings, inc
 D02.3 supplements DEM-005 and DEM-015 with native ZIP-audit, preview-isolation, sidecar checksum and Windows NSIS build gates; see NATIVE_WINDOWS.md. Windows 10 runtime and owner acceptance remain separate.
 
 D02.3.1: DEM-015 native test compilation correction (E0283); original test and all acceptance gates remain required. First native CI failed before packaging; retest pending.
+
+## D02.5 backup / recovery
+| ID | Requirement | Status |
+|---|---|---|
+| DEM-016 | Manual verified SQLite and configuration backups, access folders | Implemented; native and runtime verification pending |
+| DEM-017 | Offer pre-migration backup at startup; failure blocks migration; reject newer schema | Implemented; native and runtime verification pending |
+| DEM-018 | Offline recovery documentation and supervised rehearsal | Documented; rehearsal outstanding |

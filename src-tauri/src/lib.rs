@@ -1,4 +1,5 @@
 mod archive;
+mod backup;
 mod avatars;
 mod db;
 mod downloader;
@@ -74,14 +75,7 @@ pub fn run() {
             validate_discovery_data_dir(&app.config().identifier, &dir)
                 .map_err(std::io::Error::other)?;
             std::fs::create_dir_all(&dir)?;
-            let db_path = dir.join("index.sqlite");
-            let conn = db::open(
-                db_path
-                    .to_str()
-                    .ok_or("app data dir path is not valid UTF-8")?,
-            )?;
-            log::info!("demetafy index: {}", db_path.display());
-            app.manage(db::Db(Mutex::new(conn)));
+            app.manage(backup::Startup { dir, lock: Mutex::new(()), last: Mutex::new(None) });
             app.manage(archive::Archives::default());
             app.manage(media::MediaArchive::default());
             app.manage(downloader::DownloadEngine::default());
@@ -89,6 +83,12 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            backup::startup_status,
+            backup::initialize_index,
+            backup::cancel_startup,
+            backup::create_backup,
+            backup::backup_locations,
+            backup::open_data_folder,
             archive::archive_open,
             archive::archive_list_entries,
             archive::archive_read_text,

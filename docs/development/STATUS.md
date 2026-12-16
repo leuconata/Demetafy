@@ -37,3 +37,6 @@ D02.2 frontend workflow passed on Windows on push and PR; evidence is in PR #1. 
 
 ## D02.3.1 - Native build correction
 First native CI (run 49905090201; job 153802549236) passed frontend gates and sidecar/notice checks, then failed compiling the preview configuration test with E0283 (generic Tauri runtime not inferred). The correction explicitly types the generated context as Context<Wry>, retaining both config assertions and all isolation safeguards. No runtime feature, schema, dependency or version change. Fresh native CI must pass before packaging and Windows 10 acceptance; no installer was produced by the first run.
+
+## D02.5 - database/configuration backup and startup migration gate
+D02.3.1 native CI passed 80 Rust tests, but NSIS packaging failed as pnpm removed the -- argument separator; invoke the pinned Tauri CLI JS entry directly with node and retain --locked. Added manual verified SQLite snapshot + configuration JSON + manifest, folder access, pre-migration choice, unsupported-schema check and transactional migrations. Existing schema stays 8. No source data or cookie contents copied; no automated restore. Frontend checks: 272 tests passed, TypeScript, lint, build passed; new native tests and Windows packaging/runtime acceptance pending. See BACKUP_RECOVERY.md.

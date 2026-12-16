@@ -8,3 +8,5 @@
 - Maintain docs/development/STATUS.md and REQUIREMENTS.md, and test evidence in each change. Record any limitations, regressions, decisions and unresolved issues. Provide the owner with PDF and editable DOCX discussion/release records and CRLF Windows text release notes.
 - Use the existing lockfiles; avoid unrelated dependency, schema or version changes. Run typecheck, unit tests, lint, frontend build, Rust tests and Windows acceptance as available. Never portray a partial check as a complete release test.
 - Development builds using the discovery config must verify the isolated index path before importing synthetic archives. Native builds require a trusted verified yt-dlp sidecar; no unpinned download or release publication.
+
+- D02.5: every database-changing upgrade must increment the schema version and go through the pre-migration backup gate. Do not bypass startup initialization or automatically overwrite/restore a live index. Preserve configuration backup/export coverage when adding settings.
