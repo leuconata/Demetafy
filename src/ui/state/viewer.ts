@@ -14,6 +14,8 @@ export interface ViewerItem {
   /** Resolved vmedia/dmedia URL. Absent => not yet downloaded; see `download`. */
   src?: string;
   poster?: string;
+  /** Do not preload adjacent media or autoplay this item. */
+  onDemand?: boolean;
   caption?: string;
   timestampMs?: number;
   /** Short provenance label shown in reel/feed chrome, e.g. "Saved" or "Story". */

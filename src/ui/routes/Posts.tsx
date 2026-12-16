@@ -1,4 +1,5 @@
 import { createMemo, createResource, For, Show, type JSX } from 'solid-js';
+import { createVirtualizer } from '@tanstack/solid-virtual';
 import { ArchiveImage, FramedVideoThumb, isVideoUri } from '../components/ArchiveMedia';
 import { EmptyState } from '../components/EmptyState';
 import { SkeletonGrid, SkeletonList } from '../components/Skeleton';
@@ -46,14 +47,23 @@ function FacebookPosts(): JSX.Element {
     return posts() ?? [];
   };
 
+  let scrollEl!: HTMLDivElement;
+  const virtualizer = createVirtualizer({
+    get count() { return postList().length; },
+    getScrollElement: () => scrollEl,
+    getItemKey: (index) => postList()[index]?.id ?? index,
+    estimateSize: () => 180,
+    overscan: 5,
+  });
+
   const itemsFor = (post: FacebookPost): ViewerItem[] =>
     post.media.map((m, ordinal) =>
-      mediaItem(
+      ({ ...mediaItem(
         m.uri,
         `post:${post.id}:${ordinal}`,
         post.text || post.title,
         m.createdAt ?? post.createdAt,
-      ),
+      ), onDemand: true }),
     );
 
   return (
@@ -69,7 +79,7 @@ function FacebookPosts(): JSX.Element {
         />
       </div>
 
-      <div class="min-h-0 flex-1 overflow-y-auto px-8 py-5">
+      <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-8">
         <Show when={!posts.loading} fallback={<SkeletonList rows={5} rowClass="h-40" />}>
           <Show
             when={postList().length > 0}
@@ -81,11 +91,15 @@ function FacebookPosts(): JSX.Element {
               />
             }
           >
-            <div class="space-y-4">
-              <For each={postList()}>
-                {(post) => {
-                  const items = () => itemsFor(post);
-                  return (
+            <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}>
+              <For each={virtualizer.getVirtualItems()}>
+                {(row) => (
+                  <Show when={postList()[row.index]} keyed>
+                    {(post) => (
+                    <div data-index={row.index}
+                      ref={(el) => queueMicrotask(() => { if (el.isConnected) virtualizer.measureElement(el); })}
+                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${row.start}px)` }}
+                      class="pb-4">
                     <Surface as="div" class="!p-4">
                       <div class="mb-3 text-xs text-muted">
                         {formatArchiveTimestamp(post.createdAt, { explainMissing: true })}
@@ -115,33 +129,20 @@ function FacebookPosts(): JSX.Element {
                         </div>
                       </Show>
                       <Show when={post.media.length > 0}>
-                        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                          <For each={post.media}>
-                            {(m, i) => (
-                              <button
-                                type="button"
-                                onClick={() => viewer.open(items(), i())}
-                                class="relative block aspect-square overflow-hidden rounded-lg bg-surface-2 text-left transition-opacity hover:opacity-90"
-                              >
-                                <Show
-                                  when={isVideoUri(m.uri)}
-                                  fallback={
-                                    <ArchiveImage uri={m.uri} class="h-full w-full object-cover" />
-                                  }
-                                >
-                                  <FramedVideoThumb
-                                    src={vmediaUrl(m.uri)}
-                                    class="absolute inset-0"
-                                  />
-                                </Show>
-                              </button>
-                            )}
-                          </For>
+                        <div class="mt-4 flex flex-wrap items-center gap-2">
+                          <button type="button"
+                            class="rounded-lg border border-border px-3 py-2 text-sm text-accent hover:bg-surface-2"
+                            onClick={() => viewer.open(itemsFor(post), 0)}>
+                            View media ({post.media.length})
+                          </button>
+                          <span class="text-xs text-muted">Media loads only when opened.</span>
                         </div>
                       </Show>
                     </Surface>
-                  );
-                }}
+                    </div>
+                    )}
+                  </Show>
+                )}
               </For>
             </div>
           </Show>
