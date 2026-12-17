@@ -4,7 +4,7 @@ import { createVirtualizer } from '@tanstack/solid-virtual';
 import { ArchiveImage, FramedVideoThumb, isVideoUri } from '../components/ArchiveMedia';
 import { EmptyState } from '../components/EmptyState';
 import { SkeletonGrid, SkeletonList } from '../components/Skeleton';
-import { fetchOwnPosts, fetchPosts, type FacebookPost } from '../lib/queries';
+import { fetchOwnPosts, fetchPosts, fetchAlbums, type FacebookPost } from '../lib/queries';
 import { vmediaUrl } from '../lib/media';
 import { openExternal } from '../lib/external';
 import { useApp } from '../state/app';
@@ -12,7 +12,10 @@ import { viewer, type ViewerItem } from '../state/viewer';
 import PostTools from '../components/PostTools';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
-import { DEFAULT_STOP_WORDS, words, postWords, keywordCounts, postDate, dayKey, nearAnniversary, compileExpression } from '../lib/postDiscovery';
+import { DEFAULT_STOP_WORDS, dayKey, nearAnniversary, compileExpression } from '../lib/postDiscovery';
+import {type ImageSize, IMAGE_SIZES, IMAGE_SIZE_LABELS, normalizeSize} from '../lib/publish';
+import CriteriaBuilder from '../components/CriteriaBuilder';
+import { emptyGroup, editNode, compileGroup, validateGroup, indexPost, buildKeywords, filterKeywords, bulkSelection, scopedPosts, type Group, type Node, type KeywordCounts } from '../lib/advancedSearch';
 import { DATE_UNAVAILABLE, formatArchiveTimestamp } from '../lib/presentation';
 
 function fmtSize(bytes: number | null): string {
@@ -45,6 +48,12 @@ function FacebookPosts(): JSX.Element {
     (id) => fetchPosts(id ?? undefined),
   );
 
+  const [imageSize,setImageSize]=createSignal<ImageSize>(normalizeSize(localStorage.getItem('demetafy.discovery.imageSize')));
+  const [showAllImages,setShowAllImages]=createSignal(localStorage.getItem('demetafy.discovery.allImages')==='true');
+  const [showCaptions,setShowCaptions]=createSignal(localStorage.getItem('demetafy.discovery.captions')==='true');
+  const [albums]=createResource(()=>showCaptions()?app.activeArchiveId():null,id=>fetchAlbums(id??undefined));
+  const albumCaptions=createMemo(()=>{const byUri=new Map<string,string>();const conflicts=new Set<string>();if(!showCaptions()||albums.error||albums.loading)return byUri;for(const a of albums()??[])for(const photo of a.photos){const caption=photo.description?.trim()||photo.title?.trim();if(caption){const old=byUri.get(photo.uri);if(old&&old!==caption)conflicts.add(photo.uri);else byUri.set(photo.uri,caption);}}for(const uri of conflicts)byUri.delete(uri);return byUri;});
+  createEffect(()=>{localStorage.setItem('demetafy.discovery.imageSize',imageSize());localStorage.setItem('demetafy.discovery.allImages',String(showAllImages()));localStorage.setItem('demetafy.discovery.captions',String(showCaptions()));});
   const allPosts = () => {
     if (posts.error) throw posts.error;
     return posts() ?? [];
@@ -57,32 +66,57 @@ function FacebookPosts(): JSX.Element {
   const [from, setFrom] = createSignal('');
   const [to, setTo] = createSignal('');
   const [radius, setRadius] = createSignal(-1);
-  const [keyword, setKeyword] = createSignal('');
   const [side, setSide] = createSignal(localStorage.getItem('demetafy.discovery.side') ?? 'right');
   const [width, setWidth] = createSignal(Number(localStorage.getItem('demetafy.discovery.width')) || 320);
   const [collapsed, setCollapsed] = createSignal(localStorage.getItem('demetafy.discovery.collapsed') === 'true');
   createEffect(() => { localStorage.setItem('demetafy.discovery.side', side()); localStorage.setItem('demetafy.discovery.width', String(width())); localStorage.setItem('demetafy.discovery.collapsed', String(collapsed())); });
-  const expression = createMemo(() => { try { return { test: compileExpression(query()), error: '' }; } catch(e) { return { test: () => false, error: String(e) }; } });
-  const [stop, setStop] = createSignal(localStorage.getItem('demetafy.discovery.stop') ?? DEFAULT_STOP_WORDS.join(' '));
+  const [draftGroup,setDraftGroup]=createSignal<Group>(emptyGroup());
+  const [applied,setApplied]=createSignal({query:query(),month:'',year:'',from:'',to:'',radius:-1,group:emptyGroup()});
+  const [filterEnabled,setFilterEnabled]=createSignal(true);
+  const [filterError,setFilterError]=createSignal('');
+  const [quick,setQuick]=createSignal('');
+  const [quickScope,setQuickScope]=createSignal<'all'|'filtered'>('filtered');
+  let criterionId=0;
+  const edit=(id:number,fn:(n:Node)=>Node|null)=>setDraftGroup(g=>editNode(g,id,fn));
+  const draft=()=>({query:query(),month:month(),year:year(),from:from(),to:to(),radius:radius(),group:draftGroup()});
+  const dirty=()=>JSON.stringify(draft())!==JSON.stringify(applied());
+  const apply=()=>{try{compileExpression(query());const err=validateGroup(draftGroup());if(err)throw new Error(err);if(from()&&to()&&from()>to())throw new Error('From date must precede To date');setApplied(draft());setFilterEnabled(true);setQuickScope('filtered');setContext(null);setFilterError('');}catch(e){setFilterError(String(e));}};
+  const clear=()=>{setQuery('');setMonth('');setYear('');setFrom('');setTo('');setRadius(-1);setDraftGroup(emptyGroup());setQuick('');apply();};
+  const expression=createMemo(()=>{try{return compileExpression(applied().query);}catch{return ()=>false;}});
+  const advanced=createMemo(()=>compileGroup(applied().group));
+  const oldStop=localStorage.getItem('demetafy.discovery.stop');
+  const [stop, setStop] = createSignal(oldStop===DEFAULT_STOP_WORDS.join(' ')?'':oldStop??'');
   const [keywordFilter, setKeywordFilter] = createSignal('');
+  const [keywordPage,setKeywordPage]=createSignal(0);
+  const [keywordEntries,setKeywordEntries]=createSignal<KeywordCounts>([]);
+  const [keywordBusy,setKeywordBusy]=createSignal(false);
+  const [keywordOpen,setKeywordOpen]=createSignal(false);
+  const [ignoreNumbers,setIgnoreNumbers]=createSignal(localStorage.getItem('demetafy.discovery.numbers')!=='false');
+  const [ignoreCommon,setIgnoreCommon]=createSignal(localStorage.getItem('demetafy.discovery.common')!=='false');
+  const [minCount,setMinCount]=createSignal(Math.max(1,Number(localStorage.getItem('demetafy.discovery.minCount'))||1));
+  const [keywordSort,setKeywordSort]=createSignal<'alpha'|'count'>('alpha');
   const [mode, setMode] = createSignal(localStorage.getItem('demetafy.discovery.media') ?? 'auto');
   const [context, setContext] = createSignal<number | null>(null);
   const [selected,setSelected] = createSignal<Set<number>>(new Set());
-  createEffect(()=>{app.activeArchiveId();setSelected(new Set<number>());});
+  const [scope,setScope]=createSignal<'filtered'|'selected'>('filtered');
+  createEffect(()=>{app.activeArchiveId();setSelected(new Set<number>());setScope('filtered');setContext(null);});
+  createEffect(()=>{const q=params.postSearch;if(typeof q==='string'){setQuick(q);setQuickScope(params.postScope==='filtered'?'filtered':'all');setContext(null);}});
   const [visible, setVisible] = createSignal<Set<number>>(new Set());
-  const indexed = createMemo(() => allPosts().map(post => ({ post, tokens: new Set(postWords(post)), text: postWords(post).join(' '), date: postDate(post.createdAt) })));
-  const keywords = createMemo(() => keywordCounts(allPosts(), words(stop())));
-  const postList = createMemo(() => {
-    const anchor = context();
-    if (anchor !== null) {
-      const i = allPosts().findIndex(p => p.id === anchor);
-      return i < 0 ? [] : allPosts().slice(Math.max(0,i-5),i+6);
-    }
-    return indexed().filter(({tokens,text,date}) => expression().test(tokens,text) &&
-      (!month() || date.getMonth()+1 === Number(month())) && (!year() || date.getFullYear() === Number(year())) &&
-      (!from() || dayKey(date) >= from()) && (!to() || dayKey(date) <= to()) &&
-      (radius() < 0 || nearAnniversary(date,new Date(),radius()))).map(x => x.post);
+  const indexed = createMemo(() => allPosts().map(indexPost));
+  createEffect(()=>{const rows=indexed();let cancelled=false;setKeywordEntries([]);setKeywordBusy(true);void buildKeywords(rows,()=>cancelled).then(entries=>{if(!cancelled){setKeywordEntries(entries);setKeywordBusy(false);}});onCleanup(()=>{cancelled=true;});});
+  const keywords=createMemo(()=>keywordOpen()?filterKeywords(keywordEntries(),{excluded:(ignoreCommon()?DEFAULT_STOP_WORDS.join(' ')+' ':'')+stop(),ignoreNumbers:ignoreNumbers(),minCount:minCount(),search:keywordFilter(),sort:keywordSort()}):[]);
+  createEffect(()=>{keywordFilter();stop();ignoreNumbers();ignoreCommon();minCount();keywordSort();setKeywordPage(0);});
+  createEffect(()=>{localStorage.setItem('demetafy.discovery.numbers',String(ignoreNumbers()));localStorage.setItem('demetafy.discovery.common',String(ignoreCommon()));localStorage.setItem('demetafy.discovery.minCount',String(minCount()));});
+  const addKeyword=(word:string,op:'exact'|'contains'|'starts')=>edit(0,n=>({...n,children:[...(n as Group).children,{id:++criterionId,field:'keyword',op,value:word}]} as Group));
+  const matching = createMemo(() => {
+    const anchor=context();
+    if(anchor!==null){const i=allPosts().findIndex(p=>p.id===anchor);return i<0?[]:allPosts().slice(Math.max(0,i-5),i+6);}
+    const a=applied(),useFilters=filterEnabled()&&!(quick()&&quickScope()==='all'),search=quick().trim().normalize('NFKC').toLocaleLowerCase();
+    return indexed().filter(p=>(!search||(`${p.post.title} ${p.post.text}`).normalize('NFKC').toLocaleLowerCase().includes(search))&&(!useFilters||(expression()(p.tokens,p.text)&&advanced()(p)&&
+      (!a.month||p.date.getMonth()+1===Number(a.month))&&(!a.year||p.date.getFullYear()===Number(a.year))&&(!a.from||dayKey(p.date)>=a.from)&&(!a.to||dayKey(p.date)<=a.to)&&(a.radius<0||nearAnniversary(p.date,new Date(),a.radius))))).map(p=>p.post);
   });
+  const withCaptions=(p:FacebookPost):FacebookPost=>showCaptions()?{...p,media:p.media.map(m=>({...m,caption:m.caption||albumCaptions().get(m.uri)}))}:p;
+  const postList=createMemo(()=>scopedPosts(matching(),selected(),scope()));
   createEffect(() => { localStorage.setItem('demetafy.discovery.media',mode()); });
   createEffect(() => { localStorage.setItem('demetafy.discovery.stop',stop()); });
   let savedScroll = 0;
@@ -100,10 +134,10 @@ function FacebookPosts(): JSX.Element {
     createEffect(() => { setReady(false); if (mode() !== 'auto' || !inView()) return;
       const timer = setTimeout(() => setReady(true),180); onCleanup(() => clearTimeout(timer)); });
     return <Show when={ready()}><div class="mt-3 flex flex-wrap gap-2">
-      <For each={props.post.media.map((m,i)=>({m,i})).filter(x=>!isVideoUri(x.m.uri) && /\.(jpg|jpeg|png|gif|webp|avif|bmp)$/i.test(x.m.uri)).slice(0,4)}>{x =>
-        <button type="button" aria-label="Open photograph" onClick={() => viewer.open(itemsFor(props.post),x.i)}>
-          <ArchiveImage uri={x.m.uri} class="h-28 w-28 rounded object-cover" />
-        </button>}</For></div></Show>;
+      <For each={props.post.media.map((m,i)=>({m,i})).filter(x=>!isVideoUri(x.m.uri) && /\.(jpg|jpeg|png|gif|webp|avif|bmp)$/i.test(x.m.uri)).slice(0,showAllImages()?undefined:4)}>{x =>
+        <figure class='min-w-0' style={{width:imageSize()==='xlarge'?'100%':imageSize()==='large'?'min(100%, 480px)':imageSize()==='medium'?'min(48%, 300px)':imageSize()==='small'?'min(100%, 200px)':'min(100%, 112px)'}}><button class='w-full'  type="button" aria-label="Open photograph" onClick={() => viewer.open(itemsFor(props.post),x.i)}>
+          <ArchiveImage uri={x.m.uri} class="w-full h-auto rounded object-contain" />
+        </button><Show when={showCaptions()&&(x.m.caption||albumCaptions().get(x.m.uri))}><figcaption class="text-xs whitespace-pre-wrap break-words">{x.m.caption||albumCaptions().get(x.m.uri)}</figcaption></Show></figure>}</For></div></Show>;
   }
 
   const virtualizer = createVirtualizer({
@@ -147,27 +181,39 @@ function FacebookPosts(): JSX.Element {
         />
         <div class="mb-3 flex flex-col gap-3 text-sm">
           <textarea class="rounded border border-border bg-surface p-2" rows={3} placeholder="Search words, AND, OR, NOT" value={query()} onInput={e=>setQuery(e.currentTarget.value)} />
-          <Show when={expression().error}><p role="alert" class="text-sm text-red-500">{expression().error}</p></Show>
+          <Show when={filterError()}><p role="alert" class="text-sm text-red-500">{filterError()}</p></Show>
           <select aria-label="Month" value={month()} onChange={e=>setMonth(e.currentTarget.value)}><option value="">All months</option><For each={Array.from({length:12},(_,i)=>i+1)}>{m=><option value={m}>{new Date(2000,m-1,1).toLocaleString(undefined,{month:'long'})}</option>}</For></select>
           <select aria-label="Year" value={year()} onChange={e=>setYear(e.currentTarget.value)}><option value="">All years</option><For each={[...new Set(indexed().map(x=>x.date.getFullYear()))].filter(Number.isFinite).sort((a,b)=>b-a)}>{y=><option value={y}>{y}</option>}</For></select>
           <label>From <input type="date" value={from()} onInput={e=>setFrom(e.currentTarget.value)}/></label>
           <label>To <input type="date" value={to()} onInput={e=>setTo(e.currentTarget.value)}/></label>
+          <label>Image size <select value={imageSize()} onChange={e=>setImageSize(e.currentTarget.value as ImageSize)}><For each={IMAGE_SIZES}>{value=><option value={value}>{IMAGE_SIZE_LABELS[value]}</option>}</For></select></label>
+          <label><input type="checkbox" checked={showAllImages()} onChange={e=>setShowAllImages(e.currentTarget.checked)}/> Show all images</label>
+          <label><input type="checkbox" checked={showCaptions()} onChange={e=>setShowCaptions(e.currentTarget.checked)}/> Show image captions where available</label>
+          <Show when={showCaptions()&&albums.loading}><span>Loading album captions…</span></Show>
+          <Show when={showCaptions()&&albums.error}><span>Album captions unavailable; indexed captions only.</span></Show>
           <label>Media <select value={mode()} onChange={e=>setMode(e.currentTarget.value)}><option value="auto">Auto images</option><option value="text">Text only</option><option value="manual">On demand</option></select></label>
           <button onClick={()=>setRadius(radius()===0?-1:0)}>On this day {radius()===0?'✓':''}</button>
           <label>Anniversary ± days <input type="number" min="-1" max="30" value={radius()} onChange={e=>setRadius(Math.max(-1,Math.min(30,Number(e.currentTarget.value))))}/></label>
           <button onClick={()=>{const n=postList().length;if(n)virtualizer.scrollToIndex(Math.floor(Math.random()*n),{align:'start'});}}>Random post</button>
-          <button onClick={()=>{setQuery('');setMonth('');setYear('');setFrom('');setTo('');setRadius(-1);setContext(null);}}>Clear filters</button>
+          <CriteriaBuilder group={draftGroup()} change={edit} nextId={()=>++criterionId}/>
+          <div class="flex gap-2"><button class="btn-brand rounded px-3 py-1 text-accent-ink" onClick={filterEnabled()&&!dirty()?()=>{setFilterEnabled(false);setContext(null);}:apply}>{filterEnabled()&&!dirty()?'All':'Apply'}</button><button onClick={clear}>Clear</button></div>
+          <p role="status">{dirty()?'Draft changes not applied':filterEnabled()?'Applied criteria':'All posts (criteria retained)'}</p>
+          <Show when={quick()}><p>Search {quickScope()==='all'?'all archive posts':'filtered posts'}: {quick()} <button onClick={()=>setQuick('')}>Remove</button></p></Show>
           <Show when={context()!==null}><button onClick={()=>{setContext(null);requestAnimationFrame(()=>{scrollEl.scrollTop=savedScroll;});}}>Return to search</button></Show>
         </div>
-        <details class="mb-3 text-sm"><summary>Keyword index ({keywords().length})</summary>
-          <label>Excluded words <input class="border border-border" value={stop()} onChange={e=>setStop(e.currentTarget.value)}/></label>
-          <input placeholder="Find keyword" value={keywordFilter()} onInput={e=>setKeywordFilter(e.currentTarget.value)}/>
-          <select class="w-full" aria-label="Keyword" value={keyword()} onChange={e=>setKeyword(e.currentTarget.value)}><option value="">Choose keyword</option><For each={keywords().filter(([w])=>w.includes(keywordFilter().toLocaleLowerCase())).sort((a,b)=>a[0].localeCompare(b[0]))}>{([w,n])=><option value={w}>{w} ({n})</option>}</For></select>
-          <div class="flex flex-wrap gap-2"><For each={['AND','OR','AND NOT']}>{op=><button disabled={!keyword()} onClick={()=>setQuery(old=>old.trim()?`${old} ${op} ${keyword()}`:op==='AND NOT'?`NOT ${keyword()}`:keyword())}>{op}</button>}</For></div>
+        <details class="mb-3 text-sm" onToggle={e=>setKeywordOpen(e.currentTarget.open)}><summary>Keyword index {keywordBusy()?'(building…)':keywordOpen()?`(${keywords().length.toLocaleString()})`:''}</summary>
+          <label class="block"><input type="checkbox" checked={ignoreCommon()} onChange={e=>setIgnoreCommon(e.currentTarget.checked)}/> Ignore common words</label>
+          <label class="block"><input type="checkbox" checked={ignoreNumbers()} onChange={e=>setIgnoreNumbers(e.currentTarget.checked)}/> Ignore numbers</label>
+          <label>Minimum frequency <input type="number" min="1" value={minCount()} onChange={e=>setMinCount(Math.max(1,Number(e.currentTarget.value)||1))}/></label>
+          <label class="block">Custom exclusions <textarea class="w-full border border-border" value={stop()} onChange={e=>setStop(e.currentTarget.value)}/></label>
+          <button onClick={()=>{setStop('');setIgnoreCommon(true);setIgnoreNumbers(true);setMinCount(1);}}>Reset exclusions</button>
+          <input class="w-full border border-border" placeholder="Find keyword" value={keywordFilter()} onInput={e=>setKeywordFilter(e.currentTarget.value)}/>
+          <select value={keywordSort()} onChange={e=>setKeywordSort(e.currentTarget.value as 'alpha'|'count')}><option value="alpha">A–Z</option><option value="count">Most frequent</option></select>
+          <Show when={keywordOpen()}><div class="max-h-64 overflow-auto"><For each={keywords().slice(keywordPage()*50,keywordPage()*50+50)}>{([word,n])=><div class="flex flex-wrap gap-2 items-center border-b border-border py-1"><span class="grow">{word} ({n})</span><button onClick={()=>addKeyword(word,'exact')}>Exact</button><button onClick={()=>addKeyword(word,'contains')}>LIKE</button><button onClick={()=>addKeyword(word,'starts')}>Starts</button><button onClick={()=>setStop(old=>old+' '+word)}>Exclude</button></div>}</For></div><div class="flex gap-2"><button disabled={keywordPage()===0} onClick={()=>setKeywordPage(p=>p-1)}>Previous</button><span>Page {keywordPage()+1} / {Math.max(1,Math.ceil(keywords().length/50))}</span><button disabled={(keywordPage()+1)*50>=keywords().length} onClick={()=>setKeywordPage(p=>p+1)}>Next</button></div></Show>
         </details>
         </Show>
       </aside>
-      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={app.activeArchiveId()} keyed>{id=>id && <PostTools posts={postList()} selected={selected()}/>}</Show></Show><div class="px-4 py-2 text-sm text-muted">{postList().length.toLocaleString()} matching posts</div>
+      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={app.activeArchiveId()} keyed>{id=>id && <PostTools posts={matching()} selected={selected()} scope={scope()} setScope={setScope} archiveId={id} imageSize={imageSize()} captions={showCaptions()} resolvePost={withCaptions}/>}</Show></Show><div class="px-4 py-2 text-sm flex flex-wrap gap-3 items-center"><span>{matching().length.toLocaleString()} matching · {scopedPosts(matching(),selected(),'selected').length} checked · {postList().length} displayed</span><For each={['all','reverse','clear'] as const}>{action=><button onClick={()=>setSelected(old=>bulkSelection(old,matching().map(p=>p.id),action))}>{action.toUpperCase()}</button>}</For><label>Scope <select value={scope()} onChange={e=>setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label></div>
       <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-4">
         <Show when={!posts.loading} fallback={<SkeletonList rows={5} rowClass="h-40" />}>
           <Show

@@ -486,6 +486,7 @@ export interface OwnPost {
 export interface FacebookPostMedia {
   uri: string;
   createdAt: number | null;
+  caption?: string;
 }
 
 export interface FacebookPost {
@@ -535,11 +536,11 @@ interface FacebookAlbumRaw {
 
 export function parseFacebookPostMedia(json: string): FacebookPostMedia[] {
   try {
-    const parsed = JSON.parse(json) as Array<{ uri?: unknown; createdAt?: unknown }>;
+    const parsed = JSON.parse(json) as Array<{ uri?: unknown; createdAt?: unknown; caption?: unknown }>;
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .filter((m): m is { uri: string; createdAt?: unknown } => typeof m.uri === "string")
-      .map((m) => ({ uri: m.uri, createdAt: typeof m.createdAt === "number" ? m.createdAt : null }));
+      .filter((m): m is { uri: string; createdAt?: unknown; caption?: unknown } => !!m && typeof m.uri === "string")
+      .map((m) => ({ uri: m.uri, createdAt: typeof m.createdAt === "number" ? m.createdAt : null, ...(typeof m.caption === "string" && m.caption.trim()?{caption:m.caption}:{}) }));
   } catch {
     return [];
   }

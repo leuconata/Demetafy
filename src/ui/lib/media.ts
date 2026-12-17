@@ -21,8 +21,12 @@ export function setMediaArchive(archiveId: number | null): void {
 }
 
 export function vmediaUrl(entryPath: string): string {
+  return vmediaUrlForArchive(entryPath, mediaArchiveId);
+}
+
+export function vmediaUrlForArchive(entryPath:string, archiveId:number|null):string {
   const encoded = encodeURIComponent(entryPath);
-  const path = mediaArchiveId != null ? `${mediaArchiveId}/${encoded}` : encoded;
+  const path = archiveId != null ? `${archiveId}/${encoded}` : encoded;
   return navigator.userAgent.includes("Windows")
     ? `http://vmedia.localhost/${path}`
     : `vmedia://localhost/${path}`;

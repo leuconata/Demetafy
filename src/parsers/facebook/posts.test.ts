@@ -45,3 +45,8 @@ describe('parseFacebookPosts', () => {
     ]);
   });
 });
+
+it('retains only explicit per-image caption or description, not post text',()=>{
+ const [p]=parseFacebookPosts([{timestamp:1,data:[{post:'Post text'}],attachments:[{data:[{media:{uri:'media/1.jpg',description:'Photo description'}},{media:{uri:'media/2.jpg',caption:'Second caption'}},{media:{uri:'media/3.jpg'}}]}]}]);
+ expect(p?.media.map(m=>m.caption)).toEqual(['Photo description','Second caption',undefined]);
+});

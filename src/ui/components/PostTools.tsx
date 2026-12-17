@@ -1,60 +1,77 @@
-import { createSignal, For, Show, onCleanup, type JSX } from 'solid-js';
+import { createSignal, For, Show, onCleanup, createEffect, type JSX } from 'solid-js';
+import {Portal} from 'solid-js/web';
+import {confirm} from '@tauri-apps/plugin-dialog';
 import Button from './Button';
-import { serializePosts, saveExport, type ExportFormat } from '../lib/postExport';
+import { serializePosts, saveExport, csvProfile, CSV_COLUMNS, DEFAULT_CSV_COLUMNS, type CsvColumn } from '../lib/postExport';
 import { mediaTargets, probeMedia, type MediaResult } from '../lib/mediaValidation';
-import { vmediaUrl } from '../lib/media';
+import { vmediaUrlForArchive } from '../lib/media';
 import type { FacebookPost } from '../lib/queries';
-
-export default function PostTools(props:{posts:FacebookPost[]; selected:ReadonlySet<number>}):JSX.Element{
-  const [scope,setScope]=createSignal<'filtered'|'selected'>('filtered');
-  const [busy,setBusy]=createSignal(false);
-  const [notice,setNotice]=createSignal('');
-  const [results,setResults]=createSignal<MediaResult[]>([]);
-  const [total,setTotal]=createSignal(0);
-  let controller:AbortController|undefined;
-  const chosen=()=>scope()==='filtered'?props.posts:props.posts.filter(p=>props.selected.has(p.id));
-  onCleanup(()=>controller?.abort());
-  async function exportPosts(format:ExportFormat,print=false){
-    setBusy(true);setNotice('');
-    try {if(await saveExport(serializePosts(chosen(),format),format,print))setNotice(print?'Printable HTML opened in your browser. Use Ctrl+P to print or save as PDF.':'Export saved.');}
-    catch(e){setNotice(String(e));}finally{setBusy(false);}
-  }
-  async function validate(){
-    const targets=mediaTargets(chosen().flatMap(p=>p.media.map(m=>m.uri)),vmediaUrl);
-    setResults([]);setTotal(targets.length);setNotice('');
-    if(!targets.length){setNotice('No media references in scope.');return;}
-    if(targets.length>100){setNotice('Select or filter to at most 100 unique references per validation run.');return;}
-    controller=new AbortController();setBusy(true);
-    try {
-      for(const target of targets){
-        if(controller.signal.aborted)break;
-        const r=await probeMedia(target,controller.signal);
-        setResults(old=>[...old,r]);
-      }
-      setNotice(controller.signal.aborted?'Validation cancelled; partial results retained.':'Validation finished. A decoded video first frame does not prove complete playback.');
-    }finally{setBusy(false);controller=undefined;}
-  }
-  async function exportValidation(){
-    try{await saveExport(JSON.stringify({formatVersion:1,total:total(),results:results()},null,2),'json',false,'demetafy-media-validation');}catch(e){setNotice(String(e));}
-  }
-  return <details class="border-b border-border p-3 text-sm">
-    <summary class="cursor-pointer font-medium">Export, print and validate posts</summary>
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <label>Scope <select disabled={busy()} value={scope()} onChange={e=>setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label>
-      <span>{chosen().length} posts</span>
-      <Button size="sm" disabled={busy()||!chosen().length} onClick={()=>void exportPosts('html',true)}>Print / PDF</Button>
-      <Button size="sm" disabled={busy()||!chosen().length} onClick={()=>void exportPosts('html')}>HTML</Button>
-      <Button size="sm" disabled={busy()||!chosen().length} onClick={()=>void exportPosts('csv')}>CSV</Button>
-      <Button size="sm" disabled={busy()||!chosen().length} onClick={()=>void exportPosts('json')}>JSON</Button>
-      <Button size="sm" disabled={busy()||!chosen().length} onClick={()=>void validate()}>Validate images &amp; videos</Button>
-      <Show when={busy()&&controller}><Button size="sm" onClick={()=>controller?.abort()}>Cancel validation</Button></Show>
-    </div>
-    <p class="mt-2 text-xs text-muted">Exports include post text, dates, links and media references, not media files. Validation loads images and first video frames locally (up to 100 unique paths); unsupported codecs, missing files and timeouts are not proof of corruption.</p>
-    <Show when={notice()}><p role="status" class="mt-2 break-words">{notice()}</p></Show>
-    <Show when={results().length>0}>
-      <p class="mt-2">{results().length}/{total()} checked · {results().filter(r=>r.status==='decoded').length} decoded · {results().filter(r=>r.status!=='decoded').length} other outcomes</p>
-      <Button size="sm" disabled={busy()} onClick={()=>void exportValidation()}>Export validation report</Button>
-      <ul class="max-h-48 overflow-y-auto text-xs"><For each={results()}>{r=><li class="break-all py-1">{r.status}: {r.uri} — {r.detail}</li>}</For></ul>
-    </Show>
-  </details>;
+import {scopedPosts} from '../lib/advancedSearch';
+import {renderPages,makePortableZip,localMedia,saveBinary,IMAGE_SIZES,IMAGE_SIZE_LABELS,type ImageSize,type PublishOptions} from '../lib/publish';
+import {jpegPdf} from '../lib/publishBinary';
+function initialColumns():CsvColumn[]{try{const cols=JSON.parse(localStorage.getItem('demetafy.discovery.csvColumns')??'null');if(Array.isArray(cols)){const valid=[...new Set(cols.filter((c:CsvColumn)=>CSV_COLUMNS.includes(c)))] as CsvColumn[];if(valid.length)return valid;}}catch{/* default */}return [...DEFAULT_CSV_COLUMNS];}
+export default function PostTools(props:{posts:FacebookPost[]; selected:ReadonlySet<number>;scope:'filtered'|'selected';setScope:(scope:'filtered'|'selected')=>void;archiveId:number;imageSize:ImageSize;captions:boolean;resolvePost:(p:FacebookPost)=>FacebookPost}):JSX.Element{
+ const [busy,setBusy]=createSignal(false),[notice,setNotice]=createSignal(''),[results,setResults]=createSignal<MediaResult[]>([]),[total,setTotal]=createSignal(0);
+ const [columns,setColumns]=createSignal(initialColumns()),[iso,setIso]=createSignal(localStorage.getItem('demetafy.discovery.csvIso')==='true');
+ createEffect(()=>{localStorage.setItem('demetafy.discovery.csvColumns',JSON.stringify(columns()));localStorage.setItem('demetafy.discovery.csvIso',String(iso()));});
+ const [size,setSize]=createSignal<ImageSize|''>(''),[landscape,setLandscape]=createSignal(false),[images,setImages]=createSignal(true),[videos,setVideos]=createSignal(false),[preview,setPreview]=createSignal<{urls:string[];landscape:boolean;missing:number}|null>(null);
+ const [cancelAvailable,setCancelAvailable]=createSignal(false);
+ let controller:AbortController|undefined;let disposed=false;
+ function closePreview(){for(const url of preview()?.urls??[])URL.revokeObjectURL(url);setPreview(null);}
+ onCleanup(()=>{disposed=true;controller?.abort();closePreview();});
+ const chosen=()=>scopedPosts(props.posts,props.selected,props.scope);
+ const opts=():PublishOptions=>({size:size()||props.imageSize,landscape:landscape(),images:images(),videos:videos(),captions:props.captions});
+ async function run(action:'json'|'csv'|'zip'|'pdf'|'print'|'validate'){
+  if(busy()||!chosen().length)return;
+  const scope=props.scope,archiveId=props.archiveId,snapshot=chosen().map(props.resolvePost),options=opts(),csvCols=[...columns()],isoDate=iso();
+  const mediaRefs=new Set(snapshot.flatMap(p=>p.media.map(m=>m.uri))).size;
+  setBusy(true);setNotice('');
+  try{
+   if(!await confirm(`${action.toUpperCase()}: ${snapshot.length} ${scope==='selected'?'checked matching':'matching'} posts, ${mediaRefs} unique media references. Continue?`,{title:'Confirm post scope'}))return;
+   if(disposed)return;
+   controller=new AbortController();const signal=controller.signal;setCancelAvailable(true);
+   if(action==='json'||action==='csv'){const text=action==='json'?serializePosts(snapshot,'json'):csvProfile(snapshot,csvCols,isoDate);if(await saveExport(text,action))setNotice('Export saved.');return;}
+   if(action==='validate'){
+    const targets=mediaTargets(snapshot.flatMap(p=>p.media.map(m=>m.uri)),uri=>vmediaUrlForArchive(uri,archiveId));setResults([]);setTotal(targets.length);
+    if(!targets.length){setNotice('No media references in scope.');return;}if(targets.length>100){setNotice('Select or filter to at most 100 unique references per validation run.');return;}
+    for(const target of targets){if(signal.aborted)break;const result=await probeMedia(target,signal);setResults(old=>[...old,result]);}
+    setNotice(signal.aborted?'Validation cancelled; partial results retained.':'Validation finished. First frame does not prove full playback.');return;
+   }
+   if(action==='zip'){
+    const out=await makePortableZip(snapshot,options,localMedia(archiveId),signal,setNotice);if(signal.aborted||disposed)return;setCancelAvailable(false);
+    if(await saveBinary(out.bytes,'zip'))setNotice(`HTML ZIP saved (${out.missing} unavailable media; see manifest).`);return;
+   }
+   const out=await renderPages(snapshot,options,localMedia(archiveId),signal,setNotice);
+   if(signal.aborted||disposed)return;setCancelAvailable(false);
+   if(action==='pdf'){if(await saveBinary(jpegPdf(out.pages,options.landscape),'pdf'))setNotice(`PDF saved: ${out.pages.length} pages; ${out.missing} unavailable images. Raster text is not searchable.`);}
+   else {closePreview();setPreview({urls:out.pages.map(p=>URL.createObjectURL(new Blob([p.jpeg.slice().buffer],{type:'image/jpeg'}))),landscape:options.landscape,missing:out.missing});setNotice('Print preview ready.');}
+  }catch(e){setNotice(String(e));}finally{controller=undefined;setCancelAvailable(false);setBusy(false);}
+ }
+ async function exportValidation(){try{await saveExport(JSON.stringify({formatVersion:1,total:total(),results:results()},null,2),'json',false,'demetafy-media-validation');}catch(e){setNotice(String(e));}}
+ function move(column:CsvColumn,delta:number){setColumns(old=>{const next=[...old],i=next.indexOf(column),j=i+delta;if(i>=0&&j>=0&&j<next.length){[next[i],next[j]]=[next[j]!,next[i]!];}return next;});}
+ return <details class="border-b border-border p-3 text-sm">
+  <summary class="cursor-pointer font-medium">Export, print and validate posts</summary>
+  <div class="mt-3 flex flex-wrap items-center gap-2">
+   <label>Scope <select disabled={busy()} value={props.scope} onChange={e=>props.setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label>
+   <strong>{chosen().length} posts</strong>
+   <For each={([['print','Print'],['pdf','Export PDF'],['zip','HTML ZIP'],['csv','CSV'],['json','JSON'],['validate','Validate images & videos']] as const)}>{([action,label])=><Button size="sm" disabled={busy()||!chosen().length||(action==='csv'&&!columns().length)} onClick={()=>void run(action)}>{label}</Button>}</For>
+   <Show when={cancelAvailable()}><Button size="sm" onClick={()=>controller?.abort()}>Cancel</Button></Show>
+  </div>
+  <div class="flex flex-wrap gap-3 my-2"><label><input type="checkbox" checked={images()} onChange={e=>setImages(e.currentTarget.checked)}/> Include images</label>
+   <label><input type="checkbox" checked={videos()} onChange={e=>setVideos(e.currentTarget.checked)}/> Include videos in ZIP</label>
+   <label>Print/ZIP image size <select value={size()} onChange={e=>setSize(e.currentTarget.value as ImageSize|'')}><option value="">Use presentation size</option><For each={IMAGE_SIZES}>{v=><option value={v}>{IMAGE_SIZE_LABELS[v]}</option>}</For></select></label>
+   <label><input type="checkbox" checked={landscape()} onChange={e=>setLandscape(e.currentTarget.checked)}/> A4 landscape</label></div>
+  <details><summary>CSV column profile</summary><For each={CSV_COLUMNS}>{c=><label class="mr-3"><input type="checkbox" checked={columns().includes(c)} onChange={e=>setColumns(old=>e.currentTarget.checked?[...old,c]:old.filter(v=>v!==c))}/>{c}</label>}</For>
+   <For each={columns()}>{c=><div>{c} <button aria-label={'Move '+c+' earlier'} onClick={()=>move(c,-1)}>↑</button> <button aria-label={'Move '+c+' later'} onClick={()=>move(c,1)}>↓</button></div>}</For>
+   <label><input type="checkbox" checked={iso()} onChange={e=>setIso(e.currentTarget.checked)}/> UTC ISO date</label><button onClick={()=>setColumns([...DEFAULT_CSV_COLUMNS])}>Reset columns</button>
+   <p class="break-words">Header preview: {columns().join(', ')}</p>
+  </details>
+  <p class="mt-2 text-xs text-muted">PDF/ZIP limit 64 MiB per output, 32 MiB per source media item; split large selections. PDF pages are image-based. Captions follow the presentation setting. Validation checks images and first video frames, up to 100 unique paths.</p>
+  <Show when={notice()}><p role="status" class="mt-2 break-words">{notice()}</p></Show>
+  <Show when={results().length>0}><p>{results().length}/{total()} checked · {results().filter(r=>r.status==='decoded').length} decoded</p><Button size="sm" onClick={()=>void exportValidation()}>Export validation report</Button><ul class="max-h-48 overflow-y-auto text-xs"><For each={results()}>{r=><li class="break-all py-1">{r.status}: {r.uri} — {r.detail}</li>}</For></ul></Show>
+  <Show when={preview()}>{p=><Portal><section role="dialog" aria-label="Post print preview" class="post-print-preview fixed inset-0 z-[1000] overflow-auto bg-white text-black"><style>{`@media print{@page{size:A4 ${p().landscape?'landscape':'portrait'};margin:0}#app{display:none!important}.post-print-toolbar{display:none!important}.post-print-preview{position:static!important;overflow:visible!important}.post-print-page{width:${p().landscape?'297':'210'}mm!important;height:${p().landscape?'210':'297'}mm!important;break-after:page;display:block;margin:0!important}.post-print-page:last-child{break-after:auto}html,body{height:auto!important;overflow:visible!important;margin:0!important}}`}</style>
+   <div class="post-print-toolbar sticky top-0 bg-white p-4 border-b"><strong>Print preview: {p().urls.length} pages; {p().missing} unavailable images</strong> <Button onClick={()=>window.print()}>Open print dialogue</Button> <Button onClick={closePreview}>Close</Button></div>
+   <For each={p().urls}>{url=><img class="post-print-page max-w-full mx-auto my-4" src={url} alt="Print page"/>}</For>
+  </section></Portal>}</Show>
+ </details>;
 }

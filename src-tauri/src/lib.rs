@@ -93,7 +93,7 @@ pub fn run() {
             backup::open_data_folder,
             backup::list_backups, backup::verify_backup, backup::open_backup_folder,
             backup::exit_for_recovery, backup::restore_before_startup, backup::scheduled_backup,
-            post_export::save_post_export,
+            post_export::save_post_export, post_export::read_post_media, post_export::save_post_binary,
             archive::archive_open,
             archive::archive_list_entries,
             archive::archive_read_text,

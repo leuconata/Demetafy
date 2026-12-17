@@ -473,7 +473,7 @@ export async function buildFacebookPayload(
         text: p.text,
         title: p.title,
         media: JSON.stringify(
-          p.media.map((m) => ({ uri: m.uri, createdAt: secToMs(m.creationTimestamp) })),
+          p.media.map((m) => ({ uri: m.uri, createdAt: secToMs(m.creationTimestamp), ...(m.caption ? {caption:m.caption}: {}) })),
         ),
         links: JSON.stringify(p.links),
       });

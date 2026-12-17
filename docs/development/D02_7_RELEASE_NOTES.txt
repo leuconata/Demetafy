@@ -1,0 +1,8 @@
+Demetafy D02.7 development preview
+17 December 2026
+
+Advanced search: draft/apply/all/clear, Boolean groups, keyword paging and bulk checks.
+Publishing: A4 raster PDF, print preview, HTML ZIP media package, CSV columns and scalable images.
+Optional captions: indexed explicit caption/description or matching album description/title. Existing indexes may not contain direct captions. Comments pending source evidence.
+Limits: 64 MiB output, 32 MiB per media, 250 pages. PDF raster text is not searchable.
+No schema/version change. Use discovery-only preview. Native build and actual Windows acceptance remain pending. No production release.

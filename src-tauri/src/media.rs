@@ -656,3 +656,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// Read bounded media for an explicitly scoped export, never resolve a disk path
+/// supplied by the renderer. Reuse the registered archive cache.
+pub(crate) fn export_media(app: &tauri::AppHandle, archive_id: i64, entry: &str) -> Result<Vec<u8>, String> {
+    let paths = resolve_paths(app, Some(archive_id))?;
+    let media = app.state::<MediaArchive>();
+    let mut guard = media.0.lock().map_err(|_| "Media lock unavailable")?;
+    if guard.as_ref().map(|o| o.paths != paths).unwrap_or(true) {
+        *guard = Some(OpenArchive::new(paths));
+    }
+    let open = guard.as_mut().ok_or("Archive unavailable")?;
+    let meta = open.entry_meta(entry)?;
+    if meta.size > 32 * 1024 * 1024 { return Err("Media exceeds 32 MiB per-file export limit".into()); }
+    let part = open.parts.get_mut(meta.part_idx).ok_or("Archive part unavailable")?;
+    let zip = part.zip.as_mut().ok_or("Archive part unavailable")?;
+    let file = zip.by_name(entry).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::with_capacity(meta.size as usize);
+    file.take(32 * 1024 * 1024 + 1).read_to_end(&mut bytes).map_err(|e|e.to_string())?;
+    if bytes.len() as u64 != meta.size || bytes.len() > 32 * 1024 * 1024 { return Err("Media size differs from archive metadata".into()); }
+    Ok(bytes)
+}

@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_shell::ShellExt;
 
 type Settings = BTreeMap<String, String>;
-const KEYS: &[&str] = &["demetafy-theme", "demetafy-dl-parallel", "demetafy-cookies-path", "demetafy-fetch-avatars", "demetafy-autoplay", "demetafy.discovery.side", "demetafy.discovery.width", "demetafy.discovery.collapsed", "demetafy.discovery.stop", "demetafy.discovery.media", "demetafy-backup-frequency", "demetafy-backup-review-days"];
+const KEYS: &[&str] = &["demetafy-theme", "demetafy-dl-parallel", "demetafy-cookies-path", "demetafy-fetch-avatars", "demetafy-autoplay", "demetafy.discovery.side", "demetafy.discovery.width", "demetafy.discovery.collapsed", "demetafy.discovery.stop", "demetafy.discovery.media", "demetafy.discovery.numbers", "demetafy.discovery.common", "demetafy.discovery.minCount", "demetafy.discovery.imageSize", "demetafy.discovery.allImages", "demetafy.discovery.captions", "demetafy.discovery.csvColumns", "demetafy.discovery.csvIso", "demetafy-backup-frequency", "demetafy-backup-review-days"];
 
 pub struct Startup { pub dir: PathBuf, pub lock: Mutex<()>, pub last: Mutex<Option<PathBuf>>, pub _instance: Mutex<Connection> }
 #[derive(Serialize)]

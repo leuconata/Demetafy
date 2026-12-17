@@ -5,6 +5,7 @@ export interface FacebookPostMedia {
   uri: string;
   /** Seconds since epoch; 0 if absent. */
   creationTimestamp: number;
+  caption?: string;
 }
 
 /**
@@ -27,6 +28,8 @@ export interface FacebookPost {
 interface RawMedia {
   uri?: string;
   creation_timestamp?: number;
+  description?: unknown;
+  caption?: unknown;
 }
 interface RawAttachmentItem {
   media?: RawMedia;
@@ -66,7 +69,8 @@ export function parseFacebookPosts(json: unknown): FacebookPost[] {
     for (const att of raw.attachments ?? []) {
       for (const item of att.data ?? []) {
         if (typeof item.media?.uri === 'string') {
-          media.push({ uri: item.media.uri, creationTimestamp: item.media.creation_timestamp ?? 0 });
+          const caption = typeof item.media.description === 'string' ? item.media.description : typeof item.media.caption === 'string' ? item.media.caption : undefined;
+          media.push({ uri: item.media.uri, creationTimestamp: item.media.creation_timestamp ?? 0, ...(caption?.trim() ? {caption:fixMojibake(caption)} : {}) });
         }
         if (typeof item.external_context?.url === 'string') {
           links.push(item.external_context.url);

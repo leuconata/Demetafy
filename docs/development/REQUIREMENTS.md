@@ -42,3 +42,12 @@ D02.3.1: DEM-015 native test compilation correction (E0283); original test and a
 | DEM-023 | A4 print and PDF via default browser | Implemented; text and references only; actual printing pending |
 | DEM-024 | Local image/first-video-frame validation, cancellation and report | Implemented; classifier/cancellation tests passed; WebView decode UAT pending |
 | DEM-025 | Media embedding, complete video decode, CRC audit and Instagram equivalent | Open |
+
+## D02.7 approved scope
+D027-R01–R06: draft and applied search; nested Boolean criteria and field operators; responsive keyword index and configurable exclusions; top search target; matching-set bulk checks; consistent checked/all scope. Implemented in local preview, frontend automated checks passed, Windows acceptance outstanding.
+D027-R07–R10: scalable post images, native print and PDF, portable media HTML ZIP, configurable CSV. In progress; no change to production data, schema or main.
+
+D027-R07–R10 local preview implementation: configurable image presentation; raster PDF and WebView print preview, HTML ZIP with media + manifest, CSV column order/profile. Preview output size ceiling 64 MiB, per-media 32 MiB, PDF 250 pages; split larger selections, future streaming export needed. No native verification claimed.
+D027-R11 (owner requested): optional per-image captions beneath images, respecting display/export settings. Explicit caption/description in post media JSON (new imports); exact URI album description/title when unambiguous. No post text substituted for missing captions.
+D027-R12 (owner requested): optional comments and reply threads beneath posts when supplied by archive and reliably associated. Pending source-structure evidence and association design; no schema change authorised. Preserve original text, author/date when present; never infer association by text or date alone; clearly distinguish missing archive data from no comments.
+D027-R07 clarification: exactly five named presentation presets Thumbnail, Small, Medium, Large, XLarge (full width), no cropping/truncation and preserve aspect ratio. Default print/HTML inherits selected size, override available; migrate old Full preference to XLarge without schema change.

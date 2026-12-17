@@ -1,7 +1,7 @@
 name: Discovery native Windows preview
 on:
   push:
-    branches: ['feature/d02-2-integration']
+    branches: ['feature/d02-2-integration', 'feature/d02-7']
     paths:
       - 'src/**'
       - 'src-tauri/**'
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   windows-x64:
-    if: github.ref == 'refs/heads/feature/d02-2-integration'
+    if: github.ref == 'refs/heads/feature/d02-2-integration' || github.ref == 'refs/heads/feature/d02-7'
     runs-on: windows-2022
     timeout-minutes: 45
     steps:
@@ -50,8 +50,10 @@ jobs:
           cargo test --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --features discovery-preview
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build unsigned discovery NSIS installer
+        if: github.ref == 'refs/heads/feature/d02-2-integration'
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci --config src-tauri/tauri.discovery.release.conf.json --target x86_64-pc-windows-msvc --features discovery-preview --bundles nsis -- --locked
       - name: Stage the preview candidate, notices and SHA-256
+        if: github.ref == 'refs/heads/feature/d02-2-integration'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -69,6 +71,7 @@ jobs:
           "$hash  $name" | Set-Content candidate/SHA256SUMS.txt -Encoding ascii
           Write-Host "Installer SHA-256: $hash"
       - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/feature/d02-2-integration'
         with:
           name: Demetafy-D02.6-Windows-x64-preview-${{ github.sha }}
           path: candidate/
