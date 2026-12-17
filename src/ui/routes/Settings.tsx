@@ -1,13 +1,11 @@
-import { createSignal, For, onMount, Show, type JSX } from 'solid-js';
-import { confirm, open as openDialog } from '@tauri-apps/plugin-dialog';
+import { createSignal, onMount, Show, type JSX } from 'solid-js';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
 import { useApp } from '../state/app';
-import { ImportPanel } from '../components/ImportPanel';
 import Button from '../components/Button';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
 import BackupPanel from '../components/BackupPanel';
-import { deleteArchive, type ArchiveAccount } from '../lib/queries';
 import { downloadDir } from '../lib/db';
 import { checkYtdlp, type YtdlpStatus } from '../lib/downloads';
 import {
@@ -18,7 +16,6 @@ import {
   setFetchAvatarsEnabled,
   setParallelism,
 } from '../lib/settings';
-import { formatArchiveTimestamp } from '../lib/presentation';
 import { persistTheme, resolveTheme, type Theme } from '../lib/theme';
 
 const rowClass = 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6';
@@ -74,77 +71,14 @@ export default function Settings(): JSX.Element {
     setFetchAvatarsEnabled(next);
     setFetchAvatars(next);
   };
-  const accountLabel = (account: ArchiveAccount): string =>
-    account.username ? `@${account.username}` : (account.displayName ?? account.service);
-  const removeAccount = async (account: ArchiveAccount): Promise<void> => {
-    const label = accountLabel(account);
-    const ok = await confirm(
-      `Remove ${label}? This deletes its imported data from Demetafy's index. Your original archive files are not touched.`,
-      { title: 'Remove account', kind: 'warning' },
-    );
-    if (!ok) return;
-    try {
-      await deleteArchive(account.id);
-      await app.refresh();
-      app.pushToast('success', `Removed ${label}.`);
-    } catch {
-      app.pushToast('error', `Could not remove ${label}. Try again.`);
-    }
-  };
-
   return (
     <div class="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
         title="Settings"
-        description="Manage archives, appearance, playback, downloads, and local storage."
+        description="Manage appearance, playback, downloads, and local storage."
       />
 
       <div class="mt-8 space-y-6">
-        <Surface title="Account & archives">
-          <p class="text-sm leading-6 text-muted">
-            Each imported export stays separate. Switch accounts from the sidebar or add another
-            archive below.
-          </p>
-          <Show
-            when={app.archives().length > 0}
-            fallback={<p class="mt-4 text-sm text-muted">No archive imported yet.</p>}
-          >
-            <ul class="mt-4 space-y-2">
-              <For each={app.archives()}>
-                {(account) => (
-                  <li class="flex flex-col gap-3 rounded-lg border border-border bg-bg p-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="min-w-0">
-                      <p class="flex flex-wrap items-center gap-2 text-sm text-ink">
-                        <span class="truncate font-medium">{accountLabel(account)}</span>
-                        <span class="text-xs uppercase tracking-[0.08em] text-muted">
-                          {account.service}
-                        </span>
-                        <Show when={app.activeArchiveId() === account.id}>
-                          <span class="text-xs font-medium text-accent">Active account</span>
-                        </Show>
-                      </p>
-                      <p class="mt-1 text-xs text-muted">
-                        Imported {formatArchiveTimestamp(account.ingestedAt)} · source path hidden
-                        for privacy
-                      </p>
-                    </div>
-                    <Button variant="danger" size="sm" onClick={() => void removeAccount(account)}>
-                      Remove
-                    </Button>
-                  </li>
-                )}
-              </For>
-            </ul>
-          </Show>
-          <p class="mt-4 text-xs leading-5 text-muted">
-            Re-importing the same archive refreshes its index. Original export files remain
-            untouched.
-          </p>
-          <div class="mt-4">
-            <ImportPanel compact />
-          </div>
-        </Surface>
-
         <Surface title="Appearance">
           <div class={rowClass}>
             <div>

@@ -1,7 +1,7 @@
 name: Discovery preview checks
 on:
   push:
-    branches: ['feature/d02-2-integration', 'feature/d02-7']
+    branches: ['feature/d02-2-integration', 'feature/d02-7', 'feature/d02-8']
   pull_request:
     branches: [main]
   workflow_dispatch:

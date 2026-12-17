@@ -67,7 +67,7 @@ const pct = (p: IngestProgress): number =>
  * re-import section. Native file picker is the primary path; a dev-only path
  * box stays available for the headless verification recipe.
  */
-export function ImportPanel(props: { compact?: boolean }): JSX.Element {
+export function ImportPanel(props: { compact?: boolean; onImported?: () => Promise<void> }): JSX.Element {
   const app = useApp();
   const [progress, setProgress] = createSignal<IngestProgress | null>(null);
   const [error, setError] = createSignal<UiError | null>(null);
@@ -83,6 +83,7 @@ export function ImportPanel(props: { compact?: boolean }): JSX.Element {
     setProgress({ phase: "opening" });
     try {
       await app.ingest(paths, (p) => setProgress(p));
+      await props.onImported?.();
       setDone(true);
     } catch (e) {
       setError(toUiError(e));

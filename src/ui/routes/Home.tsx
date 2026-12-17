@@ -4,15 +4,9 @@ import { A } from '@solidjs/router';
 import { useApp } from '../state/app';
 import { ArchiveCompletion } from '../components/ArchiveCompletion';
 import { ArchiveImage } from '../components/ArchiveMedia';
-import { ImportPanel } from '../components/ImportPanel';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
 import { formatArchiveTimestamp } from '../lib/presentation';
-
-/** Services Demetafy can parse today. Threads/Meta is out (no parser pack yet). */
-const IMPORTABLE = ['instagram', 'facebook'] as const;
-const SERVICE_LABEL: Record<string, string> = { instagram: 'Instagram', facebook: 'Facebook' };
-const serviceLabel = (s: string): string => SERVICE_LABEL[s] ?? s;
 
 interface StatCard {
   label: string;
@@ -74,13 +68,6 @@ export default function Home(): JSX.Element {
     ];
   };
 
-  // The first parseable service not yet imported, so Home can offer to add it
-  // (symmetric: IG-first offers Facebook, FB-first offers Instagram). null = all in.
-  const missingService = (): string | null => {
-    const have = new Set(app.services());
-    return IMPORTABLE.find((s) => !have.has(s)) ?? null;
-  };
-
   return (
     <div class="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
       <PageHeader
@@ -113,26 +100,10 @@ export default function Home(): JSX.Element {
         <For each={cards()}>{(c) => <StatTile card={c} />}</For>
       </div>
 
-      <Show when={missingService()}>
-        {(svc) => (
-          <Surface class="mt-8 !p-5">
-            <h2 class="text-sm font-medium text-ink">Add your {serviceLabel(svc())} archive</h2>
-            <p class="mb-4 mt-1 text-sm text-muted">
-              Import your {serviceLabel(svc())} export to browse it alongside
-              {app.activeService()
-                ? ` ${serviceLabel(app.activeService()!)}`
-                : ' your other data'}{' '}
-              — a service switcher appears in the sidebar once you have both.
-              <Show when={svc() === 'facebook'}>
-                {' '}
-                Select every <span class="font-mono">facebook-…</span> .zip part together (Meta
-                splits the export across files).
-              </Show>
-            </p>
-            <ImportPanel compact />
-          </Surface>
-        )}
-      </Show>
+      <Surface class="mt-8 !p-5" title="Working Sets">
+        <p class="mb-3 text-sm text-muted">Manage named collections or add another Facebook or Instagram export.</p>
+        <A href="/working-sets" class="text-accent underline">Open Working Sets</A>
+      </Surface>
 
       <Show when={app.activeArchive()}>
         {/* "Complete my archive" fetches the link-only content yt-dlp must download:

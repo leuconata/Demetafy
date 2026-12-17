@@ -1,7 +1,7 @@
 name: Discovery native Windows preview
 on:
   push:
-    branches: ['feature/d02-2-integration', 'feature/d02-7']
+    branches: ['feature/d02-2-integration', 'feature/d02-7', 'feature/d02-8']
     paths:
       - 'src/**'
       - 'src-tauri/**'
@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   windows-x64:
-    if: github.ref == 'refs/heads/feature/d02-2-integration' || github.ref == 'refs/heads/feature/d02-7'
+    if: github.ref == 'refs/heads/feature/d02-2-integration' || github.ref == 'refs/heads/feature/d02-7' || github.ref == 'refs/heads/feature/d02-8'
     runs-on: windows-2022
     timeout-minutes: 45
     steps:

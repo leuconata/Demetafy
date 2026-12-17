@@ -39,6 +39,7 @@ fn inspect(path: &Path) -> Result<StartupInfo, String> {
 }
 fn validate_decision(status: &StartupInfo, expected: Option<i64>, decision: &str) -> Result<(), String> {
     if status.current_schema != expected { return Err("Index changed since startup inspection. Restart and review the backup prompt.".into()); }
+    if status.needs_backup && status.target_schema >= 9 && decision != "backup" { return Err("This migration requires a verified backup. Choose Back up and continue or exit.".into()); }
     if status.needs_backup && !matches!(decision, "backup" | "skip") { return Err("Database migration requires an explicit backup decision".into()); }
     if !status.needs_backup && decision != "normal" { return Err("Unexpected startup decision".into()); }
     Ok(())

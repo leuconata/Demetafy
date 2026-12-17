@@ -78,7 +78,9 @@ export default function StartupGate(props: { children: JSX.Element }): JSX.Eleme
           <Button disabled={busy()} onClick={() => void chooseBackupFolder().then(p => { if(p) setDestination(p); }).catch(e=>setError(String(e)))}>Choose folder</Button>
           <Button disabled={busy()} onClick={() => setDestination(null)}>Use default</Button>
           <Button disabled={busy()} variant="primary" onClick={() => void start('backup')}>{busy() ? 'Working…' : 'Back up and continue'}</Button>
+          <Show when={(status()?.targetSchema ?? 0) < 9}>
           <Button disabled={busy()} variant="danger" onClick={() => void confirm('Continue without a backup? The database may change and earlier versions may not open it.', { title: 'Skip backup', kind: 'warning' }).then(ok=>{if(ok) void start('skip');}).catch(e=>setError(String(e)))}>Continue without backup</Button>
+          </Show>
           <Button disabled={busy()} onClick={() => void cancelStartup().catch(e=>setError(String(e)))}>Exit</Button>
         </div>
       </Show>

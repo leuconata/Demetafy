@@ -1,0 +1,4 @@
+Demetafy D02.8 partial development checkpoint
+17 December 2026
+
+Schema 9; verified pre-migration backup required. Working Sets panel manages registered source membership. Browse source remains single-source; no merged browsing or merge commit. Candidate preview is read-only and not deduplication. Folder sources, relocation, comments and combined-scope exports remain open. No production migration or release. Do not install on a production index.

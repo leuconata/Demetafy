@@ -13,6 +13,7 @@ import Posts from "./routes/Posts";
 import Albums from "./routes/Albums";
 import Profile from "./routes/Profile";
 import Connections from "./routes/Connections";
+import WorkingSets from "./routes/WorkingSets";
 import Settings from "./routes/Settings";
 import Search from "./routes/Search";
 import { RequireService } from "./components/RequireService";
@@ -34,6 +35,7 @@ export default function App(): JSX.Element {
         <Route path="/albums" component={() => <RequireService service="facebook"><Albums /></RequireService>} />
         <Route path="/connections" component={Connections} />
         <Route path="/search" component={Search} />
+        <Route path="/working-sets" component={WorkingSets} />
         <Route path="/settings" component={Settings} />
         <Route path="*" component={Home} />
       </Router>

@@ -16,6 +16,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { label: "Home", href: "/", icon: "home", end: true },
+  { label: "Working Sets", href: "/working-sets", icon: "albums" },
   { label: "Feed", href: "/feed", icon: "feed" },
   { label: "Profile", href: "/profile", icon: "profile" },
   { label: "Saved", href: "/saved", icon: "saved", services: ["instagram"] },
@@ -65,7 +66,7 @@ export function Sidebar(): JSX.Element {
         <div
           class="mb-4 hidden flex-col gap-1 rounded-lg bg-surface-2 p-1 lg:flex"
           role="tablist"
-          aria-label="Account"
+          aria-label="Active source"
         >
           <For each={app.archives()}>
             {(acc) => (
@@ -80,7 +81,7 @@ export function Sidebar(): JSX.Element {
                   "text-muted hover:text-ink": app.activeArchiveId() !== acc.id,
                 }}
               >
-                <span class="truncate text-xs font-medium">{accountLabel(acc)}</span>
+                <span class="truncate text-xs font-medium">{accountLabel(acc)} · #{acc.id}</span>
                 <span class="shrink-0 text-[10px] font-medium uppercase tracking-wide opacity-70">
                   {serviceLabel(acc.service)}
                 </span>

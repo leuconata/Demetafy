@@ -51,3 +51,10 @@ D027-R07–R10 local preview implementation: configurable image presentation; ra
 D027-R11 (owner requested): optional per-image captions beneath images, respecting display/export settings. Explicit caption/description in post media JSON (new imports); exact URI album description/title when unambiguous. No post text substituted for missing captions.
 D027-R12 (owner requested): optional comments and reply threads beneath posts when supplied by archive and reliably associated. Pending source-structure evidence and association design; no schema change authorised. Preserve original text, author/date when present; never infer association by text or date alone; clearly distinguish missing archive data from no comments.
 D027-R07 clarification: exactly five named presentation presets Thumbnail, Small, Medium, Large, XLarge (full width), no cropping/truncation and preserve aspect ratio. Default print/HTML inherits selected size, override available; migrate old Full preference to XLarge without schema change.
+
+## D02.8 approved scope
+- D028-R01: Named source collections, create/rename/copy/attach/detach and all-service repeat registration. Partial implementation, native acceptance pending; active browse scope is still individual source. No source files deleted.
+- D028-R02: Schema 9, verified backup mandatory before migration; one initial set per existing archive. Synthetic SQL rehearsal passed.
+- D028-R03: Conservative read-only overlap candidate preview (same nonempty Facebook ID or explicit account confirmation where IDs absent, timestamp; text-only candidate counts). Actual merge, provenance reconciliation, conflict review and combined post browsing/export **open**.
+- D028-R04: Remove source membership without deleting indexed data or original files. Implemented; native acceptance pending. Reattach via registered source. Source relocation, folder intake, actual consolidated removal counts, persistent active set and shared set browsing **open**.
+- D028-R05: D02.7 comments still pending source structure and safe association; all prior acceptance requirements retained.

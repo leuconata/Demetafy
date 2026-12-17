@@ -7,6 +7,7 @@ mod downloader;
 mod downloads;
 mod media;
 mod integrity;
+mod working_sets;
 
 use std::sync::Mutex;
 use tauri::Manager;
@@ -105,6 +106,11 @@ pub fn run() {
             db::query_saved_items,
             db::query_collections,
             db::query_archives,
+            working_sets::list_working_sets,
+            working_sets::preview_working_set_overlap,
+            working_sets::create_working_set,
+            working_sets::rename_working_set,
+            working_sets::set_working_set_source,
             db::delete_archive,
             db::query_threads,
             db::query_thread_detail,
