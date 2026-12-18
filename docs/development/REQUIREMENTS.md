@@ -68,3 +68,9 @@ D028-R03 partial completion: set-scoped Facebook timeline, source-aware publicat
 - D028-U04: Scale by long edge with aspect ratio retained, landscape and portrait dimensions swapped proportionately; A4 orientation width/height explicit. Local implementation; Windows visual UAT pending.
 - D028-U05: Suppress exact Meta default Mobile Upload(s) and Photo Upload(s) captions, case/whitespace insensitive, including indexed and album fallback; retain actual captions and original structured data. Local implementation; Windows UAT pending.
 - D028-U06: Independent default-on print/PDF/HTML options for date/time, post number/source, and post heading/attribution. Hiding heading hides all titles, not body text or images. JSON/CSV and ZIP provenance manifest unaffected. Local implementation; Windows UAT pending.
+
+## D02.8 follow-up search usability (owner UAT)
+- D028-U07: Search draft and keyword filter controls retain focus and caret while typing; draft only applies explicitly. Stable event binding corrected; compiler output checked; Windows UI acceptance pending.
+- D028-U08: Keyword index explicit expand/collapse; lazy asynchronous build, cached sorted eligible list, responsive substring filter, visible loading/error/empty counts, 50-row pages. Windows UI acceptance pending.
+- D028-U09: Show all images checked = lazy automatic images for visible posts; unchecked = text-only timeline with per-post Show images/Hide images and full media viewer. No duplicate media mode control. Restore old settings conservatively; export scope/image options remain separate.
+- D028-U10: Named saved complete filter drafts (Boolean search, dates, anniversary, nested groups); save, recall without applying, explicitly update or delete, persist in backed-up local configuration; no index schema change. Maximum 50 saved filters and 64 KiB UTF-8 total; validated group tree and unique names. No independently insertable reusable subgroups in this iteration.

@@ -4,7 +4,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 export const BACKUP_KEYS = [
   'demetafy-theme', 'demetafy-dl-parallel', 'demetafy-cookies-path', 'demetafy-fetch-avatars',
   'demetafy-autoplay', 'demetafy.discovery.side', 'demetafy.discovery.width',
-  'demetafy.discovery.collapsed', 'demetafy.discovery.stop', 'demetafy.discovery.media', 'demetafy.discovery.numbers', 'demetafy.discovery.common', 'demetafy.discovery.minCount', 'demetafy.discovery.imageSize', 'demetafy.discovery.allImages', 'demetafy.discovery.captions', 'demetafy.discovery.csvColumns', 'demetafy.discovery.csvIso',
+  'demetafy.discovery.collapsed', 'demetafy.discovery.stop', 'demetafy.discovery.media', 'demetafy.discovery.numbers', 'demetafy.discovery.common', 'demetafy.discovery.minCount', 'demetafy.discovery.imageSize', 'demetafy.discovery.allImages', 'demetafy.discovery.captions', 'demetafy.discovery.csvColumns', 'demetafy.discovery.csvIso', 'demetafy.discovery.savedFilters',
   'demetafy-backup-frequency', 'demetafy-backup-review-days',
 ] as const;
 

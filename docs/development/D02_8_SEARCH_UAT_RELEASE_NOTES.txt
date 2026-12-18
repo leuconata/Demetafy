@@ -1,0 +1,10 @@
+Demetafy D02.8 - search usability correction candidate
+18 December 2026
+
+Search words: stable Apply/All click handler; no application until Apply.
+Keyword index: explicit toggle, lazy build, progress/error/empty messages, cached sorted list, 50 keywords per page.
+Show all images: unchecked gives text-only posts; Show images / Hide images per post, View media remains available. Checked loads visible-post images automatically. Export choices are separate.
+Saved filters: save complete named draft; load without applying; explicit update/remove confirmation; local configuration backup covers the saved filter key. Limit 50 sets / 64 KiB total. No reusable subgroup insertion yet.
+
+Local TypeScript, ESLint, Vite and 309/309 Vitest tests passed. Compiler output verifies stable event bindings. Local Chromium executable unavailable; native UI acceptance outstanding.
+Schema 10 unchanged. Isolated discovery candidate only; no production migration or main merge.

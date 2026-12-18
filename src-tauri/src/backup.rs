@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_shell::ShellExt;
 
 type Settings = BTreeMap<String, String>;
-const KEYS: &[&str] = &["demetafy-theme", "demetafy-dl-parallel", "demetafy-cookies-path", "demetafy-fetch-avatars", "demetafy-autoplay", "demetafy.discovery.side", "demetafy.discovery.width", "demetafy.discovery.collapsed", "demetafy.discovery.stop", "demetafy.discovery.media", "demetafy.discovery.numbers", "demetafy.discovery.common", "demetafy.discovery.minCount", "demetafy.discovery.imageSize", "demetafy.discovery.allImages", "demetafy.discovery.captions", "demetafy.discovery.csvColumns", "demetafy.discovery.csvIso", "demetafy-backup-frequency", "demetafy-backup-review-days"];
+const KEYS: &[&str] = &["demetafy-theme", "demetafy-dl-parallel", "demetafy-cookies-path", "demetafy-fetch-avatars", "demetafy-autoplay", "demetafy.discovery.side", "demetafy.discovery.width", "demetafy.discovery.collapsed", "demetafy.discovery.stop", "demetafy.discovery.media", "demetafy.discovery.numbers", "demetafy.discovery.common", "demetafy.discovery.minCount", "demetafy.discovery.imageSize", "demetafy.discovery.allImages", "demetafy.discovery.captions", "demetafy.discovery.csvColumns", "demetafy.discovery.csvIso", "demetafy.discovery.savedFilters", "demetafy-backup-frequency", "demetafy-backup-review-days"];
 
 pub struct Startup { pub dir: PathBuf, pub lock: Mutex<()>, pub last: Mutex<Option<PathBuf>>, pub _instance: Mutex<Connection> }
 #[derive(Serialize)]
@@ -340,6 +340,8 @@ mod tests {
         assert!(dest.join("manifest.json").is_file());
         assert_eq!(inspect(&path).unwrap().current_schema, Some(7));
         assert!(checked_settings(BTreeMap::from([("token".into(), "secret".into())])).is_err());
+        assert!(checked_settings(BTreeMap::from([("demetafy.discovery.savedFilters".into(), "[]".into())])).is_ok());
+        assert!(checked_settings(BTreeMap::from([("demetafy.discovery.savedFilters".into(), "x".repeat(65537))])).is_err());
         c.execute_batch("PRAGMA user_version=999;").unwrap();
         assert!(inspect(&path).is_err());
         drop(b); drop(c); fs::remove_dir_all(root).unwrap();
