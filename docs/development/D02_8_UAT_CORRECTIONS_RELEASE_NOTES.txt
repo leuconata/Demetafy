@@ -1,0 +1,9 @@
+Demetafy D02.8 - owner UAT correction candidate
+18 December 2026
+
+Check/uncheck no longer rebuilds the timeline; checked-only rows remain until Refresh checked list or deliberate search/scope change. Bulk actions affect displayed rows. Exports and validation use current checks.
+Validation shows current reference, count, progress bar and result totals; 100 unique-reference maximum, first-frame video check only.
+Landscape and portrait sizing uses long edge without cropping; A4 dimensions are labelled. Generic Mobile Upload(s) and Photo Upload(s) captions hidden, genuine captions retained.
+Print / PDF / HTML options: date/time, post number/source, post heading/attribution independently on/off, default on. Hiding heading hides all titles; body and original structured data are unchanged.
+
+Local checks: 303/303 Vitest tests, TypeScript, ESLint, Vite passed. Windows runtime UAT pending. Schema 10 unchanged. No production writes, main merge or accepted release. Discovery preview only.

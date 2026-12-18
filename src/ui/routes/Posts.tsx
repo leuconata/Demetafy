@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, createEffect, onCleanup, For, Show, type JSX } from 'solid-js';
+import { createMemo, createResource, createSignal, createEffect, on, onCleanup, For, Show, type JSX } from 'solid-js';
 import { useSearchParams } from '@solidjs/router';
 import { createVirtualizer } from '@tanstack/solid-virtual';
 import { ArchiveImage, FramedVideoThumb, isVideoUri } from '../components/ArchiveMedia';
@@ -13,9 +13,9 @@ import PostTools from '../components/PostTools';
 import PageHeader from '../components/PageHeader';
 import Surface from '../components/Surface';
 import { DEFAULT_STOP_WORDS, dayKey, nearAnniversary, compileExpression } from '../lib/postDiscovery';
-import {type ImageSize, IMAGE_SIZES, IMAGE_SIZE_LABELS, normalizeSize} from '../lib/publish';
+import {type ImageSize, IMAGE_SIZES, IMAGE_SIZE_LABELS, normalizeSize, presentationEdge, userImageCaption} from '../lib/publish';
 import CriteriaBuilder from '../components/CriteriaBuilder';
-import { emptyGroup, editNode, compileGroup, validateGroup, indexPost, buildKeywords, filterKeywords, bulkSelection, scopedPosts, type Group, type Node, type KeywordCounts } from '../lib/advancedSearch';
+import { emptyGroup, editNode, compileGroup, validateGroup, indexPost, buildKeywords, filterKeywords, bulkSelection, scopedPosts, snapshotChecks, displayedPosts, type Group, type Node, type KeywordCounts } from '../lib/advancedSearch';
 import { DATE_UNAVAILABLE, formatArchiveTimestamp } from '../lib/presentation';
 
 function fmtSize(bytes: number | null): string {
@@ -52,7 +52,7 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
   const [showAllImages,setShowAllImages]=createSignal(localStorage.getItem('demetafy.discovery.allImages')==='true');
   const [showCaptions,setShowCaptions]=createSignal(localStorage.getItem('demetafy.discovery.captions')==='true');
   const [albums]=createResource(()=>showCaptions()&&collection.setId===undefined?app.activeArchiveId():null,id=>fetchAlbums(id??undefined));
-  const albumCaptions=createMemo(()=>{const byUri=new Map<string,string>();const conflicts=new Set<string>();if(!showCaptions()||albums.error||albums.loading)return byUri;for(const a of albums()??[])for(const photo of a.photos){const caption=photo.description?.trim()||photo.title?.trim();if(caption){const old=byUri.get(photo.uri);if(old&&old!==caption)conflicts.add(photo.uri);else byUri.set(photo.uri,caption);}}for(const uri of conflicts)byUri.delete(uri);return byUri;});
+  const albumCaptions=createMemo(()=>{const byUri=new Map<string,string>();const conflicts=new Set<string>();if(!showCaptions()||albums.error||albums.loading)return byUri;for(const a of albums()??[])for(const photo of a.photos){const caption=userImageCaption(photo.description,photo.title);if(caption){const old=byUri.get(photo.uri);if(old&&old!==caption)conflicts.add(photo.uri);else byUri.set(photo.uri,caption);}}for(const uri of conflicts)byUri.delete(uri);return byUri;});
   createEffect(()=>{localStorage.setItem('demetafy.discovery.imageSize',imageSize());localStorage.setItem('demetafy.discovery.allImages',String(showAllImages()));localStorage.setItem('demetafy.discovery.captions',String(showCaptions()));});
   const allPosts = () => {
     if (posts.error) throw posts.error;
@@ -98,8 +98,12 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
   const [mode, setMode] = createSignal(localStorage.getItem('demetafy.discovery.media') ?? 'auto');
   const [context, setContext] = createSignal<number | null>(null);
   const [selected,setSelected] = createSignal<Set<number>>(new Set());
-  const [scope,setScope]=createSignal<'filtered'|'selected'>('filtered');
-  createEffect(()=>{app.activeArchiveId();setSelected(new Set<number>());setScope('filtered');setContext(null);});
+  const [scope,writeScope]=createSignal<'filtered'|'selected'>('filtered');
+  // Checked-only membership is a snapshot; actual checks remain live for exports.
+  const [displayedChecks,setDisplayedChecks]=createSignal<ReadonlySet<number>>(new Set());
+  const refreshChecked=()=>setDisplayedChecks(snapshotChecks(selected()));
+  const setScope=(value:'filtered'|'selected')=>{if(value!==scope()){refreshChecked();writeScope(value);}};
+  createEffect(()=>{app.activeArchiveId();setSelected(new Set<number>());setDisplayedChecks(new Set<number>());writeScope('filtered');setContext(null);});
   createEffect(()=>{const q=params.postSearch;if(typeof q==='string'){setQuick(q);setQuickScope(params.postScope==='filtered'?'filtered':'all');setContext(null);}});
   const [visible, setVisible] = createSignal<Set<number>>(new Set());
   const indexed = createMemo(() => allPosts().map(indexPost));
@@ -115,8 +119,12 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
     return indexed().filter(p=>(!search||(`${p.post.title} ${p.post.text}`).normalize('NFKC').toLocaleLowerCase().includes(search))&&(!useFilters||(expression()(p.tokens,p.text)&&advanced()(p)&&
       (!a.month||p.date.getMonth()+1===Number(a.month))&&(!a.year||p.date.getFullYear()===Number(a.year))&&(!a.from||dayKey(p.date)>=a.from)&&(!a.to||dayKey(p.date)<=a.to)&&(a.radius<0||nearAnniversary(p.date,new Date(),a.radius))))).map(p=>p.post);
   });
-  const withCaptions=(p:FacebookPost):FacebookPost=>showCaptions()?{...p,media:p.media.map(m=>({...m,caption:m.caption||(collection.setId===undefined?albumCaptions().get(m.uri):undefined)}))}:p;
-  const postList=createMemo(()=>scopedPosts(matching(),selected(),scope()));
+  const captionFor=(m:FacebookPost['media'][number])=>userImageCaption(m.caption,collection.setId===undefined?albumCaptions().get(m.uri):undefined);
+  const withCaptions=(p:FacebookPost):FacebookPost=>({...p,media:p.media.map(m=>({...m,caption:captionFor(m)}))});
+  // A deliberate search/filter change establishes a new checked-only list.
+  createEffect(on(matching,()=>refreshChecked()));
+  const postList=createMemo(()=>displayedPosts(matching(),scope(),scope()==='selected'?displayedChecks():new Set<number>()));
+  const pendingChecks=createMemo(()=>scope()==='selected'&&matching().some(p=>selected().has(p.id)!==displayedChecks().has(p.id)));
   createEffect(() => { localStorage.setItem('demetafy.discovery.media',mode()); });
   createEffect(() => { localStorage.setItem('demetafy.discovery.stop',stop()); });
   let savedScroll = 0;
@@ -131,13 +139,14 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
   function VisibleImages(props: { post: FacebookPost }): JSX.Element {
     const [ready,setReady] = createSignal(false);
     const inView = createMemo(() => visible().has(props.post.id));
-    createEffect(() => { setReady(false); if (mode() !== 'auto' || !inView()) return;
+    createEffect(() => { if (mode() !== 'auto' || !inView() || ready()) return;
       const timer = setTimeout(() => setReady(true),180); onCleanup(() => clearTimeout(timer)); });
-    return <Show when={ready()}><div class="mt-3 flex flex-wrap gap-2">
+    return <Show when={mode()==='auto'&&ready()}><div class="mt-3 flex flex-wrap items-start gap-2">
       <For each={props.post.media.map((m,i)=>({m,i})).filter(x=>!isVideoUri(x.m.uri) && /\.(jpg|jpeg|png|gif|webp|avif|bmp)$/i.test(x.m.uri)).slice(0,showAllImages()?undefined:4)}>{x =>
-        <figure class='min-w-0' style={{width:imageSize()==='xlarge'?'100%':imageSize()==='large'?'min(100%, 480px)':imageSize()==='medium'?'min(48%, 300px)':imageSize()==='small'?'min(100%, 200px)':'min(100%, 112px)'}}><button class='w-full'  type="button" aria-label="Open photograph" onClick={() => viewer.open(itemsFor(props.post),x.i)}>
-          <ArchiveImage uri={x.m.uri} archiveId={props.post.archiveId} class="w-full h-auto rounded object-contain" />
-        </button><Show when={showCaptions()&&(x.m.caption||(collection.setId===undefined?albumCaptions().get(x.m.uri):undefined))}><figcaption class="text-xs whitespace-pre-wrap break-words">{x.m.caption||(collection.setId===undefined?albumCaptions().get(x.m.uri):undefined)}</figcaption></Show></figure>}</For></div></Show>;
+        <figure class="min-w-0 max-w-full" style={{width:imageSize()==='xlarge'?'100%':'min(100%, '+presentationEdge[imageSize()]+'px)','container-type':'inline-size'}}>
+          <button class="w-full" type="button" aria-label="Open photograph" onClick={() => viewer.open(itemsFor(props.post),x.i)}>
+            <ArchiveImage uri={x.m.uri} archiveId={props.post.archiveId} class="block w-auto h-auto max-w-full rounded object-contain" style={{'max-height':'100cqw'}} />
+          </button><Show when={showCaptions()&&captionFor(x.m)}><figcaption class="text-xs whitespace-pre-wrap break-words">{captionFor(x.m)}</figcaption></Show></figure>}</For></div></Show>;
   }
 
   const virtualizer = createVirtualizer({
@@ -148,6 +157,9 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
     overscan: 5,
   });
 
+  // Keep mounted rows keyed by post identity, not virtualizer object identity.
+  const virtualRows=createMemo(()=>new Map(virtualizer.getVirtualItems().map(row=>[row.key,row])));
+  const virtualKeys=createMemo(()=>[...virtualRows().keys()]);
   let navigated = false;
   createEffect(() => {
     if (navigated || posts.loading || !params.post) return;
@@ -159,7 +171,7 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
       ({ ...mediaItem(
         m.uri,
         `post:${post.id}:${ordinal}`,
-        post.text || post.title,
+        showCaptions()?captionFor(m):undefined,
         m.createdAt ?? post.createdAt,
       ), ...(post.archiveId!==undefined?{src:vmediaUrlForArchive(m.uri,post.archiveId),sourceRoute:{label:"Working Set posts",href:"/posts?workingSet="+collection.setId}}:{}), onDemand: true }),
     );
@@ -214,7 +226,7 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
         </details>
         </Show>
       </aside>
-      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={collection.setId!==undefined?-1:app.activeArchiveId()} keyed>{id=> <PostTools posts={matching()} selected={selected()} scope={scope()} setScope={setScope} archiveId={id} imageSize={imageSize()} captions={showCaptions()} resolvePost={withCaptions}/>}</Show></Show><div class="px-4 py-2 text-sm flex flex-wrap gap-3 items-center"><span>{matching().length.toLocaleString()} matching · {scopedPosts(matching(),selected(),'selected').length} checked · {postList().length} displayed</span><For each={['all','reverse','clear'] as const}>{action=><button onClick={()=>setSelected(old=>bulkSelection(old,matching().map(p=>p.id),action))}>{action.toUpperCase()}</button>}</For><label>Scope <select value={scope()} onChange={e=>setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label></div>
+      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={collection.setId!==undefined?-1:app.activeArchiveId()} keyed>{id=> <PostTools posts={matching()} selected={selected()} scope={scope()} setScope={setScope} archiveId={id} imageSize={imageSize()} captions={showCaptions()} resolvePost={withCaptions}/>}</Show></Show><div class="px-4 py-2 text-sm flex flex-wrap gap-3 items-center"><span>{matching().length.toLocaleString()} matching · {scopedPosts(matching(),selected(),'selected').length} checked · {postList().length} displayed</span><For each={['all','reverse','clear'] as const}>{action=><button onClick={()=>setSelected(old=>bulkSelection(old,postList().map(p=>p.id),action))}>{action.toUpperCase()}</button>}</For><label>Scope <select value={scope()} onChange={e=>setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label><Show when={scope()==='selected'}><button class="text-accent" onClick={refreshChecked}>Refresh checked list</button><span role="status">Refresh when ready; exports use current checks. <span class="inline-block w-20">{pendingChecks()?"Pending":""}</span></span></Show></div>
       <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-4">
         <Show when={!posts.loading} fallback={<SkeletonList rows={5} rowClass="h-40" />}>
           <Show
@@ -228,13 +240,14 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
             }
           >
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}>
-              <For each={virtualizer.getVirtualItems()}>
-                {(row) => (
-                  <Show when={postList()[row.index]} keyed>
+              <For each={virtualKeys()}>
+                {(key) => {
+                  const row=()=>virtualRows().get(key);
+                  return <Show when={postList()[row()?.index??-1]} keyed>
                     {(post) => (
-                    <div data-index={row.index} data-post-id={post.id}
+                    <div data-index={row()?.index} data-post-id={post.id}
                       ref={(el) => { observer.observe(el); onCleanup(()=>{observer.unobserve(el);setVisible(old=>{const next=new Set(old);next.delete(post.id);return next;});}); requestAnimationFrame(() => { if (el.isConnected) virtualizer.measureElement(el); }); }}
-                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${row.start}px)` }}
+                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', transform: `translateY(${row()?.start??0}px)` }}
                       class="pb-4">
                     <Surface as="div" class="!p-4">
                       <div class="mb-3 text-xs text-muted">
@@ -279,8 +292,8 @@ function FacebookPosts(collection:{setId?:number}): JSX.Element {
                     </Surface>
                     </div>
                     )}
-                  </Show>
-                )}
+                  </Show>;
+                }}
               </For>
             </div>
           </Show>

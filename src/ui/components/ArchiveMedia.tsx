@@ -6,7 +6,7 @@ import { PhoneFrame, createOrientation } from "./PhoneFrame";
  * An `<img>` sourced from the archive zip via the `vmedia` scheme, with a
  * graceful fallback when the entry can't be loaded (deleted / excluded media).
  */
-export function ArchiveImage(props: { uri: string; archiveId?:number; alt?: string; class?: string }): JSX.Element {
+export function ArchiveImage(props: { uri: string; archiveId?:number; alt?: string; class?: string; style?: JSX.CSSProperties }): JSX.Element {
   const [failed, setFailed] = createSignal(false);
   return (
     <Show
@@ -21,6 +21,7 @@ export function ArchiveImage(props: { uri: string; archiveId?:number; alt?: stri
         src={props.archiveId===undefined?vmediaUrl(props.uri):vmediaUrlForArchive(props.uri,props.archiveId)}
         alt={props.alt ?? ""}
         class={props.class}
+        style={props.style}
         onError={() => setFailed(true)}
       />
     </Show>

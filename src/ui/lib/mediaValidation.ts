@@ -1,6 +1,12 @@
 export type MediaKind = 'image'|'video'|'unsupported';
 export interface MediaTarget {uri:string;src:string;kind:MediaKind}
 export interface MediaResult {uri:string;kind:MediaKind;status:'decoded'|'failed'|'timeout'|'unsupported'|'cancelled';detail:string}
+export function validationSummary(results:readonly MediaResult[]){
+  const counts={decoded:0,failed:0,timeout:0,unsupported:0,cancelled:0};
+  for(const result of results)counts[result.status]++;
+  return counts;
+}
+export function validationDimensions(width:number,height:number){return `${width} × ${height} px (width × height; ${width>height?'landscape':height>width?'portrait':'square'})`;}
 export function mediaKind(uri:string):MediaKind {
   if(/\.(jpe?g|png|gif|webp|avif|bmp|ico)$/i.test(uri))return 'image';
   if(/\.(mp4|mov|webm|m4v)$/i.test(uri))return 'video';
@@ -29,8 +35,8 @@ export function probeMedia(target:MediaTarget,signal:AbortSignal, timeoutMs=1500
     media.onerror=()=>finish('failed','Could not load or decode; missing or unsupported/corrupt');
     if(media instanceof HTMLVideoElement){
       media.preload='auto';media.muted=true;
-      media.onloadeddata=()=>finish(media.videoWidth>0?'decoded':'failed',media.videoWidth>0?media.videoWidth+' × '+media.videoHeight+'; first frame decoded; full playback not checked':'No video frame');
-    }else media.onload=()=>finish(media.naturalWidth>0?'decoded':'failed',media.naturalWidth+' × '+media.naturalHeight+'; image loaded');
+      media.onloadeddata=()=>finish(media.videoWidth>0?'decoded':'failed',media.videoWidth>0?validationDimensions(media.videoWidth,media.videoHeight)+'; first frame decoded; full playback not checked':'No video frame');
+    }else media.onload=()=>finish(media.naturalWidth>0?'decoded':'failed',validationDimensions(media.naturalWidth,media.naturalHeight)+'; image loaded');
     media.src=target.src;
   });
 }

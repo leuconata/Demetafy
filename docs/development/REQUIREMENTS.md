@@ -60,3 +60,11 @@ D027-R07 clarification: exactly five named presentation presets Thumbnail, Small
 - D028-R05: D02.7 comments still pending source structure and safe association; all prior acceptance requirements retained.
 
 D028-R03 partial completion: set-scoped Facebook timeline, source-aware publication/validation and separate reversible reviewed exact text-only pair consolidation. Disjoint pairs with ambiguous repeated observations withheld. Conflicting IDs cannot be overridden; explicit same-account confirmation needed when IDs absent. Media-bearing and changed observations preserved as separate rows. Full merge acceptance remains open.
+
+## D02.8 owner UAT corrections (18 December)
+- D028-U01: Check/uncheck preserves current timeline position and mounted post identity; all-matching list is independent of check state. Local implementation; Windows UAT pending.
+- D028-U02: Checked-only list retains unchecked rows until Refresh checked list or deliberate change of search/scope; bulk checks affect displayed IDs, exports/validation use current live checked scope. Local implementation; Windows UAT pending.
+- D028-U03: Media validation visibly reports start, progress, current reference, completion/cancellation/error and outcome totals. Retain 100-reference safety limit and first-frame limitation. Local implementation; Windows UAT pending.
+- D028-U04: Scale by long edge with aspect ratio retained, landscape and portrait dimensions swapped proportionately; A4 orientation width/height explicit. Local implementation; Windows visual UAT pending.
+- D028-U05: Suppress exact Meta default Mobile Upload(s) and Photo Upload(s) captions, case/whitespace insensitive, including indexed and album fallback; retain actual captions and original structured data. Local implementation; Windows UAT pending.
+- D028-U06: Independent default-on print/PDF/HTML options for date/time, post number/source, and post heading/attribution. Hiding heading hides all titles, not body text or images. JSON/CSV and ZIP provenance manifest unaffected. Local implementation; Windows UAT pending.

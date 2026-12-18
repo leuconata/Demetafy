@@ -11,7 +11,28 @@ export const IMAGE_SIZES:ImageSize[]=['thumbnail','small','medium','large','xlar
 export const IMAGE_SIZE_LABELS:Record<ImageSize,string>={thumbnail:'Thumbnail',small:'Small',medium:'Medium',large:'Large',xlarge:'XLarge'};
 export const normalizeSize=(value:string|null):ImageSize=>value==='full'?'xlarge':IMAGE_SIZES.includes(value as ImageSize)?value as ImageSize:'thumbnail';
 export const imageFraction:Record<ImageSize,number>={thumbnail:.18,small:.28,medium:.48,large:.75,xlarge:1};
-export type PublishOptions={size:ImageSize;landscape:boolean;images:boolean;videos:boolean;captions:boolean};
+// Each preset limits the long dimension, not just the width.
+export const presentationEdge:Record<ImageSize,number>={thumbnail:112,small:200,medium:300,large:480,xlarge:1200};
+const generatedCaptions=new Set(['mobile upload','mobile uploads','photo upload','photo uploads']);
+export function userImageCaption(...values:(string|null|undefined)[]):string|undefined{
+ for(const value of values){const clean=value?.trim();if(clean&&!generatedCaptions.has(clean.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g,' ')))return clean;}
+ return undefined;
+}
+export function fitImage(width:number,height:number,longEdge:number,maxHeight:number,maxScale=Infinity){
+ const scale=Math.min(longEdge/Math.max(width,height),maxHeight/height,maxScale);
+ return {width:width*scale,height:height*scale};
+}
+export type PublishOptions={size:ImageSize;landscape:boolean;images:boolean;videos:boolean;captions:boolean;showDate?:boolean;showPostNumber?:boolean;showHeading?:boolean};
+export function publicationMetadata(p:FacebookPost,opts:PublishOptions):string{
+ const parts:string[]=[];
+ if(opts.showDate!==false)parts.push(formatArchiveTimestamp(p.createdAt,{explainMissing:true}));
+ if(opts.showPostNumber!==false){
+  parts.push('Post '+p.id);
+  if(p.archiveId!==undefined)parts.push('Source #'+p.archiveId);
+  if(p.mergedPostId!==undefined)parts.push('Merged post #'+p.mergedPostId);
+ }
+ return parts.join(' · ');
+}
 export type MediaReader=(uri:string,sourceId?:number)=>Promise<Uint8Array>;
 export const localMedia=(archiveId:number):MediaReader=>async (uri,sourceId)=>new Uint8Array(await invoke<ArrayBuffer>('read_post_media',{archiveId:sourceId??archiveId,uri}));
 export const cancelled=(signal:AbortSignal)=>{if(signal.aborted)throw new Error('Export cancelled');};
@@ -28,9 +49,9 @@ export function postMediaRefs(posts:readonly FacebookPost[]){
 export type Asset={uri:string;archiveId?:number;path?:string;error?:string};
 export function portableHtml(posts:readonly FacebookPost[],assets:ReadonlyMap<string,Asset>,opts:PublishOptions){
  const w=Math.round(imageFraction[opts.size]*100);
- return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\' file:; media-src \'self\' file:"><title>Demetafy posts</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:980px;margin:2em auto;padding:0 1em;color:#222}article{border-top:1px solid #aaa;padding:1em 0}p,figcaption{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;display:inline-block;vertical-align:top;width:'+w+'%;padding:.25em;box-sizing:border-box}img,video{width:100%;height:auto}figcaption{font-size:.85em}@media print{article{break-inside:auto}figure{break-inside:avoid}}</style></head><body><h1>Demetafy posts</h1><p>'+posts.length+' posts</p>'+posts.map(p=>'<article><small>Post '+p.id+(p.archiveId?' · Source #'+p.archiveId:'')+(p.mergedPostId?' · Merged post #'+p.mergedPostId:'')+' · '+htmlEscape(formatArchiveTimestamp(p.createdAt,{explainMissing:true}))+'</small><h2>'+htmlEscape(p.title)+'</h2><p>'+htmlEscape(p.text)+'</p>'+p.links.map(l=>'<p>'+htmlEscape(l)+'</p>').join('')+p.media.map(m=>{
- const asset=assets.get(mediaKey(m.uri,p.archiveId));const caption=opts.captions&&m.caption?'<figcaption>'+htmlEscape(m.caption)+'</figcaption>':'';
- if(!asset?.path)return '<p>Media '+htmlEscape(asset?.error??'not included')+': '+htmlEscape(m.uri)+'</p>'+(opts.captions&&m.caption?'<p>'+htmlEscape(m.caption)+'</p>':'');
+ return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src \'self\' file:; media-src \'self\' file:"><title>Demetafy posts</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:980px;margin:2em auto;padding:0 1em;color:#222}article{border-top:1px solid #aaa;padding:1em 0}p,figcaption{white-space:pre-wrap;overflow-wrap:anywhere}figure{margin:0;display:inline-block;vertical-align:top;width:'+w+'%;padding:.25em;box-sizing:border-box;container-type:inline-size}img,video{width:auto;height:auto;max-width:100%;max-height:100cqw}figcaption{font-size:.85em}@media print{article{break-inside:auto}figure{break-inside:avoid}}</style></head><body><h1>Demetafy posts</h1><p>'+posts.length+' posts</p>'+posts.map(p=>'<article>'+(publicationMetadata(p,opts)?'<small>'+htmlEscape(publicationMetadata(p,opts))+'</small>':'')+(opts.showHeading!==false&&p.title?'<h2>'+htmlEscape(p.title)+'</h2>':'')+'<p>'+htmlEscape(p.text)+'</p>'+p.links.map(l=>'<p>'+htmlEscape(l)+'</p>').join('')+p.media.map(m=>{
+ const asset=assets.get(mediaKey(m.uri,p.archiveId));const value=opts.captions?userImageCaption(m.caption):undefined;const caption=value?'<figcaption>'+htmlEscape(value)+'</figcaption>':'';
+ if(!asset?.path)return '<p>Media '+htmlEscape(asset?.error??'not included')+': '+htmlEscape(m.uri)+'</p>'+(value?'<p>'+htmlEscape(value)+'</p>':'');
  return '<figure>'+(videoPath(m.uri)?'<video controls preload="none" src="'+htmlEscape(asset.path)+'"></video>':'<img src="'+htmlEscape(asset.path)+'" alt="'+htmlEscape(m.uri)+'">')+caption+'</figure>';
  }).join('')+'</article>').join('')+'</body></html>';
 }
@@ -84,8 +105,8 @@ export async function renderPages(posts:readonly FacebookPost[],opts:PublishOpti
  async function paragraph(text:string,font:string,lineHeight:number){ctx.font=font;const lines=wrapLines(text,s=>ctx.measureText(s).width,usable);for(const line of lines){await ensure(lineHeight);ctx.font=font;ctx.fillStyle='#161616';ctx.fillText(line,margin,y+lineHeight*.8);y+=lineHeight;hasContent=true;}}
  for(const [i,p] of posts.entries()){
   cancelled(signal);progress(`Rendering post ${i+1}/${posts.length} · ${pages.length} pages`);await ensure(120);
-  await paragraph(formatArchiveTimestamp(p.createdAt,{explainMissing:true})+' · Post '+p.id+(p.archiveId?' · Source #'+p.archiveId:'')+(p.mergedPostId?' · Merged post #'+p.mergedPostId:''),'24px sans-serif',32);
-  if(p.title)await paragraph(p.title,'bold 32px sans-serif',42);
+  const metadata=publicationMetadata(p,opts);if(metadata)await paragraph(metadata,'24px sans-serif',32);
+  if(opts.showHeading!==false&&p.title)await paragraph(p.title,'bold 32px sans-serif',42);
   if(p.text)await paragraph(p.text,'28px sans-serif',38);
   for(const link of p.links)await paragraph(link,'22px sans-serif',30);
   if(opts.images)for(const m of p.media){
@@ -93,8 +114,8 @@ export async function renderPages(posts:readonly FacebookPost[],opts:PublishOpti
    if(!imagePath(m.uri)){await paragraph((videoPath(m.uri)?'Video (not playable in print): ':'Media: ')+m.uri,'22px sans-serif',30);continue;}
    let img:HTMLImageElement;
    try{img=await loadImage(await read(m.uri,p.archiveId),m.uri);}catch{missing++;await paragraph('Image unavailable: '+m.uri,'22px sans-serif',30);continue;}
-   cancelled(signal);const scale=Math.min(usable*imageFraction[opts.size]/img.naturalWidth,(bottom-margin-24)/img.naturalHeight,1.5);const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;await ensure(ih+16);ctx.drawImage(img,margin,y,iw,ih);y+=ih+16;hasContent=true;
-   if(opts.captions&&m.caption)await paragraph(m.caption,'22px sans-serif',30);
+   cancelled(signal);const {width:iw,height:ih}=fitImage(img.naturalWidth,img.naturalHeight,usable*imageFraction[opts.size],bottom-margin-24,1.5);await ensure(ih+16);ctx.drawImage(img,margin,y,iw,ih);y+=ih+16;hasContent=true;
+   const caption=opts.captions?userImageCaption(m.caption):undefined;if(caption)await paragraph(caption,'22px sans-serif',30);
   }
   y+=28;
  }

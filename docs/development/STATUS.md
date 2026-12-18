@@ -59,3 +59,6 @@ On isolated feature/d02-8 derived from feature/d02-7; owner approved D02.8 and p
 
 ## 18 December D02.8 test candidate
 Schema 10 extends named sets with explicitly reviewed, reversible exact text-only post pairs. Combined Facebook timeline loads only set members and carries archive and merged-pair provenance. Source ID participates in media viewer, validation, ZIP and PDF resolution. Other surfaces remain source scoped. Exact media-bearing overlap, unknown comments, folder archives, relocation, multi-way/edited revision reconciliation and native Windows UAT remain open. Candidate packaging enabled only on isolated discovery branch, after CI; no main merge or production release.
+
+## D02.8 owner UAT correction candidate
+Prior source 42fc048 and Windows native workflow 50211527551 produced artifact 17189386643. The follow-up implements D028-U01–U06 (stable checked selection, deferred checked-only refresh, progress/outcome summary, long-edge media sizing, generated caption suppression, optional publication metadata). Local Node/UI TypeScript, ESLint, Vite, 303/303 Vitest tests in 41 files passed. No schema, dependency, settings schema, production data or source archive change. Native Windows runtime and owner UAT not yet verified; previous open scope remains open.

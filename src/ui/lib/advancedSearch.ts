@@ -64,6 +64,11 @@ export function bulkSelection(current:ReadonlySet<number>,matching:readonly numb
 export function scopedPosts(posts:readonly FacebookPost[],checked:ReadonlySet<number>,scope:'filtered'|'selected'):FacebookPost[]{
   return posts.filter(p=>scope==='filtered'||checked.has(p.id));
 }
+// Display snapshots are independent of the live checked scope used for exports.
+export function snapshotChecks(checked:ReadonlySet<number>):ReadonlySet<number>{return new Set(checked);}
+export function displayedPosts(posts:FacebookPost[],scope:'filtered'|'selected',snapshot:ReadonlySet<number>):FacebookPost[]{
+ return scope==='filtered'?posts:scopedPosts(posts,snapshot,'selected');
+}
 export type KeywordCounts = [string,number][];
 export function filterKeywords(entries:KeywordCounts,options:{excluded:string;ignoreNumbers:boolean;minCount:number;search:string;sort:'alpha'|'count'}):KeywordCounts{
   const excluded=new Set(words(options.excluded));const search=options.search.normalize('NFKC').toLocaleLowerCase();

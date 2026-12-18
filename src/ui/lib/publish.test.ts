@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest';
 import {crc32,zipStored,jpegPdf} from './publishBinary';
-import {makePortableZip,portableHtml,wrapLines,normalizeSize,IMAGE_SIZES,imageFraction,type PublishOptions} from './publish';
+import {makePortableZip,portableHtml,wrapLines,normalizeSize,IMAGE_SIZES,imageFraction,fitImage,userImageCaption,publicationMetadata,type PublishOptions} from './publish';
 import {csvProfile} from './postExport';
 import {parseFacebookPostMedia,type FacebookPost} from './queries';
 const post:FacebookPost={id:7,createdAt:1730000000000,title:'Synthetic <script>',text:'Example\nText',links:[],media:[{uri:'media/demo.avif',createdAt:null,caption:'A <caption>'},{uri:'media/missing.jpg',createdAt:null}]};
@@ -31,4 +31,31 @@ it('packages identical media paths from distinct sources separately with provena
  expect(zip).toContain('assets/images/000002.jpg');
  expect(zip).toContain('source-11');expect(zip).toContain('source-22');
  expect(zip).toContain('"archiveId": 11');expect(zip).toContain('"archiveId": 22');
+});
+
+it('swaps long/short sides for landscape and portrait without stretching or cropping',()=>{
+ expect(fitImage(1200,600,400,800)).toEqual({width:400,height:200});
+ expect(fitImage(600,1200,400,800)).toEqual({width:200,height:400});
+ expect(fitImage(600,1200,400,300)).toEqual({width:150,height:300});
+});
+it('suppresses exact generated captions, retaining genuine text and fallback',()=>{
+ for(const label of ['Mobile Uploads',' mobile  uploads ','Photo Upload','PHOTO UPLOADS','Mobile Upload'])expect(userImageCaption(label)).toBeUndefined();
+ expect(userImageCaption('Mobile Uploads','Kayak at sunrise')).toBe('Kayak at sunrise');
+ expect(userImageCaption('Photo Upload from the river')).toBe('Photo Upload from the river');
+ const p={...post,media:[{uri:'a.jpg',createdAt:null,caption:'Mobile Uploads'},{uri:'b.jpg',createdAt:null,caption:'Photo Upload'},{uri:'c.jpg',createdAt:null,caption:'Actual caption'}]};
+ const html=portableHtml([p],new Map(),opts);
+ expect(html).not.toContain('Mobile Uploads');expect(html).not.toContain('Photo Upload');expect(html).toContain('Actual caption');
+});
+
+it('can independently omit date, post numbers, source and headings without removing post text',()=>{
+ const p={...post,archiveId:12,mergedPostId:14,title:'Example Person added 2 new photos.'};
+ const noDate={...opts,showDate:false};
+ expect(publicationMetadata(p,noDate)).toBe('Post 7 · Source #12 · Merged post #14');
+ expect(publicationMetadata(p,{...opts,showPostNumber:false})).not.toContain('Post 7');
+ const hidden={...opts,showDate:false,showPostNumber:false,showHeading:false};
+ expect(publicationMetadata(p,hidden)).toBe('');
+ const html=portableHtml([p],new Map(),hidden);
+ expect(html).not.toContain('Example Person');expect(html).not.toContain('<small>');expect(html).not.toContain('Source #12');
+ expect(html).toContain('Example\nText');
+ expect(portableHtml([p],new Map(),opts)).toContain('Example Person added 2 new photos.');
 });
