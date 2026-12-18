@@ -19,3 +19,16 @@ describe('D02.7B publication',()=>{
 });
 
 it('offers increasing five-size presets and migrates legacy full size',()=>{expect(IMAGE_SIZES).toEqual(['thumbnail','small','medium','large','xlarge']);expect(normalizeSize('full')).toBe('xlarge');expect(normalizeSize(null)).toBe('thumbnail');expect(IMAGE_SIZES.map(s=>imageFraction[s])).toEqual([.18,.28,.48,.75,1]);});
+
+it('packages identical media paths from distinct sources separately with provenance',async()=>{
+ const a={...post,id:1,archiveId:11,media:[{uri:'shared.jpg',createdAt:null}]};
+ const b={...a,id:2,archiveId:22};
+ const calls:number[]=[];
+ const result=await makePortableZip([a,b],opts,async (_uri,source)=>{calls.push(source!);return enc.encode('source-'+source);},new AbortController().signal,()=>{});
+ expect(calls).toEqual([11,22]);
+ const zip=new TextDecoder().decode(result.bytes);
+ expect(zip).toContain('assets/images/000001.jpg');
+ expect(zip).toContain('assets/images/000002.jpg');
+ expect(zip).toContain('source-11');expect(zip).toContain('source-22');
+ expect(zip).toContain('"archiveId": 11');expect(zip).toContain('"archiveId": 22');
+});

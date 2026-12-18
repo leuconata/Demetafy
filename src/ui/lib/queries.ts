@@ -491,6 +491,9 @@ export interface FacebookPostMedia {
 
 export interface FacebookPost {
   id: number;
+  archiveId?: number;
+  mergedPostId?: number;
+  mergedArchiveId?: number;
   createdAt: number;
   text: string;
   title: string;
@@ -607,6 +610,12 @@ export async function fetchPosts(archiveId?: number): Promise<FacebookPost[]> {
     media: parseFacebookPostMedia(r.media),
     links: parseFacebookPostLinks(r.links),
   }));
+}
+
+/** Set-scoped timeline with source provenance and reviewed pair merge decisions. */
+export async function fetchWorkingSetPosts(setId:number):Promise<FacebookPost[]>{
+  const rows=await invoke<(FacebookPostRaw & {archive_id:number;merged_post_id:number|null;merged_archive_id:number|null})[]>("query_working_set_posts",{setId});
+  return rows.map(r=>({id:r.id,archiveId:r.archive_id,mergedPostId:r.merged_post_id??undefined,mergedArchiveId:r.merged_archive_id??undefined,createdAt:r.created_at,text:r.text,title:r.title,media:parseFacebookPostMedia(r.media),links:parseFacebookPostLinks(r.links)}));
 }
 
 /** Facebook photo albums for one import, newest modified first. */

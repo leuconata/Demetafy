@@ -1,4 +1,4 @@
-Demetafy D02.8 partial development checkpoint
-17 December 2026
+Demetafy D02.8 isolated Windows test candidate
+18 December 2026
 
-Schema 9; verified pre-migration backup required. Working Sets panel manages registered source membership. Browse source remains single-source; no merged browsing or merge commit. Candidate preview is read-only and not deduplication. Folder sources, relocation, comments and combined-scope exports remain open. No production migration or release. Do not install on a production index.
+Schema 10; verified pre-migration backup required. Working Sets panel manages registered source membership. Browse combined Facebook posts with source-specific media, search and exports. Individually reviewed exact text-only duplicate pairs are reversible; records retained. Re-import or detach invalidates affected pair decisions. No auto merge of media, changed posts or ambiguous groups. Instagram and non-post routes remain source-scoped. Folder sources, relocation, full revision reconciliation and comments remain open. Combined caption fallback only indexed direct captions. Candidate only, not final UAT or production release. Install only into the discovery preview identity; preserve production index.

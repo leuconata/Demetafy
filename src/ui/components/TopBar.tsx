@@ -33,10 +33,11 @@ export function TopBar(): JSX.Element {
   onMount(() => window.addEventListener("keydown", onKeydown));
   onCleanup(() => window.removeEventListener("keydown", onKeydown));
 
+  const combined=()=>location.pathname==="/posts"&&typeof params.workingSet==="string"&&/^\d+$/.test(params.workingSet);
   const submit = (e: Event) => {
     e.preventDefault();
     const q = query().trim();
-    if(q){if(app.activeService()==="facebook"&&target()!=="messages")navigate(`/posts?postSearch=${encodeURIComponent(q)}&postScope=${target()}`);else navigate(`/search?q=${encodeURIComponent(q)}`);}
+    if(q){if(combined()||app.activeService()==="facebook"&&target()!=="messages")navigate(`/posts?postSearch=${encodeURIComponent(q)}&postScope=${target()==="messages"?"all":target()}${combined()?"&workingSet="+params.workingSet:""}`);else navigate(`/search?q=${encodeURIComponent(q)}`);}
   };
 
   // Instagram has an @handle; Facebook has no username, so show the display name
@@ -48,7 +49,7 @@ export function TopBar(): JSX.Element {
   const initial = () => (displayName() || username()).charAt(0).toUpperCase() || "?";
   const shortcut = searchShortcutLabel(typeof navigator === "undefined" ? "" : navigator.platform);
   const searchDescription = () =>
-    app.activeService() === "facebook"
+    combined()?"Search posts in the combined Working Set.":app.activeService() === "facebook"
       ? target()==="messages"?"Search messages in the active Facebook archive.":"Search post title and text in the selected post scope."
       : "Search messages, saved posts, and reposts in the active Instagram archive.";
 
@@ -79,7 +80,7 @@ export function TopBar(): JSX.Element {
         </label>
       </Show>
 
-      <Show when={app.activeService()==="facebook"}><select aria-label="Search target" value={target()} onChange={e=>setTarget(e.currentTarget.value as "messages"|"all"|"filtered")}><option value="messages">Messages</option><option value="all">All archive posts</option><option value="filtered">Filtered posts</option></select></Show>
+      <Show when={app.activeService()==="facebook"||combined()}><select aria-label="Search target" value={target()} onChange={e=>setTarget(e.currentTarget.value as "messages"|"all"|"filtered")}><option value="messages" disabled={combined()}>Messages</option><option value="all">{combined()?"All Working Set posts":"All archive posts"}</option><option value="filtered">Filtered posts</option></select></Show>
       <form class="relative min-w-0 max-w-md flex-1" onSubmit={submit}>
         <label for="archive-search" class="visually-hidden">
           Search this archive

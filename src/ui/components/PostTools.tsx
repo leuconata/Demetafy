@@ -3,11 +3,11 @@ import {Portal} from 'solid-js/web';
 import {confirm} from '@tauri-apps/plugin-dialog';
 import Button from './Button';
 import { serializePosts, saveExport, csvProfile, CSV_COLUMNS, DEFAULT_CSV_COLUMNS, type CsvColumn } from '../lib/postExport';
-import { mediaTargets, probeMedia, type MediaResult } from '../lib/mediaValidation';
+import { mediaKind, probeMedia, type MediaResult } from '../lib/mediaValidation';
 import { vmediaUrlForArchive } from '../lib/media';
 import type { FacebookPost } from '../lib/queries';
 import {scopedPosts} from '../lib/advancedSearch';
-import {renderPages,makePortableZip,localMedia,saveBinary,IMAGE_SIZES,IMAGE_SIZE_LABELS,type ImageSize,type PublishOptions} from '../lib/publish';
+import {renderPages,makePortableZip,postMediaRefs,localMedia,saveBinary,IMAGE_SIZES,IMAGE_SIZE_LABELS,type ImageSize,type PublishOptions} from '../lib/publish';
 import {jpegPdf} from '../lib/publishBinary';
 function initialColumns():CsvColumn[]{try{const cols=JSON.parse(localStorage.getItem('demetafy.discovery.csvColumns')??'null');if(Array.isArray(cols)){const valid=[...new Set(cols.filter((c:CsvColumn)=>CSV_COLUMNS.includes(c)))] as CsvColumn[];if(valid.length)return valid;}}catch{/* default */}return [...DEFAULT_CSV_COLUMNS];}
 export default function PostTools(props:{posts:FacebookPost[]; selected:ReadonlySet<number>;scope:'filtered'|'selected';setScope:(scope:'filtered'|'selected')=>void;archiveId:number;imageSize:ImageSize;captions:boolean;resolvePost:(p:FacebookPost)=>FacebookPost}):JSX.Element{
@@ -24,7 +24,7 @@ export default function PostTools(props:{posts:FacebookPost[]; selected:Readonly
  async function run(action:'json'|'csv'|'zip'|'pdf'|'print'|'validate'){
   if(busy()||!chosen().length)return;
   const scope=props.scope,archiveId=props.archiveId,snapshot=chosen().map(props.resolvePost),options=opts(),csvCols=[...columns()],isoDate=iso();
-  const mediaRefs=new Set(snapshot.flatMap(p=>p.media.map(m=>m.uri))).size;
+  const refs=postMediaRefs(snapshot),mediaRefs=refs.size;
   setBusy(true);setNotice('');
   try{
    if(!await confirm(`${action.toUpperCase()}: ${snapshot.length} ${scope==='selected'?'checked matching':'matching'} posts, ${mediaRefs} unique media references. Continue?`,{title:'Confirm post scope'}))return;
@@ -32,7 +32,7 @@ export default function PostTools(props:{posts:FacebookPost[]; selected:Readonly
    controller=new AbortController();const signal=controller.signal;setCancelAvailable(true);
    if(action==='json'||action==='csv'){const text=action==='json'?serializePosts(snapshot,'json'):csvProfile(snapshot,csvCols,isoDate);if(await saveExport(text,action))setNotice('Export saved.');return;}
    if(action==='validate'){
-    const targets=mediaTargets(snapshot.flatMap(p=>p.media.map(m=>m.uri)),uri=>vmediaUrlForArchive(uri,archiveId));setResults([]);setTotal(targets.length);
+    const targets=[...refs.values()].map(r=>({uri:r.archiveId===undefined?r.uri:("Source #"+r.archiveId+": "+r.uri),src:vmediaUrlForArchive(r.uri,r.archiveId??archiveId),kind:mediaKind(r.uri)}));setResults([]);setTotal(targets.length);
     if(!targets.length){setNotice('No media references in scope.');return;}if(targets.length>100){setNotice('Select or filter to at most 100 unique references per validation run.');return;}
     for(const target of targets){if(signal.aborted)break;const result=await probeMedia(target,signal);setResults(old=>[...old,result]);}
     setNotice(signal.aborted?'Validation cancelled; partial results retained.':'Validation finished. First frame does not prove full playback.');return;

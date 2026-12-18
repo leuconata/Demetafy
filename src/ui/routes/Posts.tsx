@@ -4,8 +4,8 @@ import { createVirtualizer } from '@tanstack/solid-virtual';
 import { ArchiveImage, FramedVideoThumb, isVideoUri } from '../components/ArchiveMedia';
 import { EmptyState } from '../components/EmptyState';
 import { SkeletonGrid, SkeletonList } from '../components/Skeleton';
-import { fetchOwnPosts, fetchPosts, fetchAlbums, type FacebookPost } from '../lib/queries';
-import { vmediaUrl } from '../lib/media';
+import { fetchOwnPosts, fetchPosts, fetchWorkingSetPosts, fetchAlbums, type FacebookPost } from '../lib/queries';
+import { vmediaUrl, vmediaUrlForArchive } from '../lib/media';
 import { openExternal } from '../lib/external';
 import { useApp } from '../state/app';
 import { viewer, type ViewerItem } from '../state/viewer';
@@ -41,17 +41,17 @@ function mediaItem(
   };
 }
 
-function FacebookPosts(): JSX.Element {
+function FacebookPosts(collection:{setId?:number}): JSX.Element {
   const app = useApp();
   const [posts] = createResource(
-    () => app.activeArchiveId(),
-    (id) => fetchPosts(id ?? undefined),
+    () => collection.setId!==undefined?{setId:collection.setId}:{archiveId:app.activeArchiveId()},
+    (target) => "setId" in target?fetchWorkingSetPosts(target.setId!):target.archiveId!=null?fetchPosts(target.archiveId):Promise.resolve([]),
   );
 
   const [imageSize,setImageSize]=createSignal<ImageSize>(normalizeSize(localStorage.getItem('demetafy.discovery.imageSize')));
   const [showAllImages,setShowAllImages]=createSignal(localStorage.getItem('demetafy.discovery.allImages')==='true');
   const [showCaptions,setShowCaptions]=createSignal(localStorage.getItem('demetafy.discovery.captions')==='true');
-  const [albums]=createResource(()=>showCaptions()?app.activeArchiveId():null,id=>fetchAlbums(id??undefined));
+  const [albums]=createResource(()=>showCaptions()&&collection.setId===undefined?app.activeArchiveId():null,id=>fetchAlbums(id??undefined));
   const albumCaptions=createMemo(()=>{const byUri=new Map<string,string>();const conflicts=new Set<string>();if(!showCaptions()||albums.error||albums.loading)return byUri;for(const a of albums()??[])for(const photo of a.photos){const caption=photo.description?.trim()||photo.title?.trim();if(caption){const old=byUri.get(photo.uri);if(old&&old!==caption)conflicts.add(photo.uri);else byUri.set(photo.uri,caption);}}for(const uri of conflicts)byUri.delete(uri);return byUri;});
   createEffect(()=>{localStorage.setItem('demetafy.discovery.imageSize',imageSize());localStorage.setItem('demetafy.discovery.allImages',String(showAllImages()));localStorage.setItem('demetafy.discovery.captions',String(showCaptions()));});
   const allPosts = () => {
@@ -115,7 +115,7 @@ function FacebookPosts(): JSX.Element {
     return indexed().filter(p=>(!search||(`${p.post.title} ${p.post.text}`).normalize('NFKC').toLocaleLowerCase().includes(search))&&(!useFilters||(expression()(p.tokens,p.text)&&advanced()(p)&&
       (!a.month||p.date.getMonth()+1===Number(a.month))&&(!a.year||p.date.getFullYear()===Number(a.year))&&(!a.from||dayKey(p.date)>=a.from)&&(!a.to||dayKey(p.date)<=a.to)&&(a.radius<0||nearAnniversary(p.date,new Date(),a.radius))))).map(p=>p.post);
   });
-  const withCaptions=(p:FacebookPost):FacebookPost=>showCaptions()?{...p,media:p.media.map(m=>({...m,caption:m.caption||albumCaptions().get(m.uri)}))}:p;
+  const withCaptions=(p:FacebookPost):FacebookPost=>showCaptions()?{...p,media:p.media.map(m=>({...m,caption:m.caption||(collection.setId===undefined?albumCaptions().get(m.uri):undefined)}))}:p;
   const postList=createMemo(()=>scopedPosts(matching(),selected(),scope()));
   createEffect(() => { localStorage.setItem('demetafy.discovery.media',mode()); });
   createEffect(() => { localStorage.setItem('demetafy.discovery.stop',stop()); });
@@ -136,8 +136,8 @@ function FacebookPosts(): JSX.Element {
     return <Show when={ready()}><div class="mt-3 flex flex-wrap gap-2">
       <For each={props.post.media.map((m,i)=>({m,i})).filter(x=>!isVideoUri(x.m.uri) && /\.(jpg|jpeg|png|gif|webp|avif|bmp)$/i.test(x.m.uri)).slice(0,showAllImages()?undefined:4)}>{x =>
         <figure class='min-w-0' style={{width:imageSize()==='xlarge'?'100%':imageSize()==='large'?'min(100%, 480px)':imageSize()==='medium'?'min(48%, 300px)':imageSize()==='small'?'min(100%, 200px)':'min(100%, 112px)'}}><button class='w-full'  type="button" aria-label="Open photograph" onClick={() => viewer.open(itemsFor(props.post),x.i)}>
-          <ArchiveImage uri={x.m.uri} class="w-full h-auto rounded object-contain" />
-        </button><Show when={showCaptions()&&(x.m.caption||albumCaptions().get(x.m.uri))}><figcaption class="text-xs whitespace-pre-wrap break-words">{x.m.caption||albumCaptions().get(x.m.uri)}</figcaption></Show></figure>}</For></div></Show>;
+          <ArchiveImage uri={x.m.uri} archiveId={props.post.archiveId} class="w-full h-auto rounded object-contain" />
+        </button><Show when={showCaptions()&&(x.m.caption||(collection.setId===undefined?albumCaptions().get(x.m.uri):undefined))}><figcaption class="text-xs whitespace-pre-wrap break-words">{x.m.caption||(collection.setId===undefined?albumCaptions().get(x.m.uri):undefined)}</figcaption></Show></figure>}</For></div></Show>;
   }
 
   const virtualizer = createVirtualizer({
@@ -161,7 +161,7 @@ function FacebookPosts(): JSX.Element {
         `post:${post.id}:${ordinal}`,
         post.text || post.title,
         m.createdAt ?? post.createdAt,
-      ), onDemand: true }),
+      ), ...(post.archiveId!==undefined?{src:vmediaUrlForArchive(m.uri,post.archiveId),sourceRoute:{label:"Working Set posts",href:"/posts?workingSet="+collection.setId}}:{}), onDemand: true }),
     );
 
   return (
@@ -172,13 +172,14 @@ function FacebookPosts(): JSX.Element {
         <div class="my-2 flex flex-wrap gap-2"><button onClick={()=>setSide(side()==='left'?'right':'left')}>Move panel</button><button onClick={()=>{setWidth(320);setSide('right');}}>Reset layout</button></div>
         <label class="block text-xs">Panel width <input class="w-full" type="range" min="220" max="600" value={width()} onInput={e=>setWidth(Number(e.currentTarget.value))}/></label>
         <PageHeader
-          title="Posts"
+          title={collection.setId===undefined?"Posts":"Working Set #"+collection.setId}
           description={
             posts.loading
               ? 'Loading timeline posts…'
               : `${postList().length.toLocaleString()} timeline posts`
           }
         />
+        <Show when={collection.setId!==undefined}><p class="mb-2 text-xs">Combined Facebook timeline. Source-specific media and reviewed pairs; album caption fallback is unavailable in combined view.</p><a href="/working-sets" class="text-accent text-xs">Manage Working Sets</a></Show>
         <div class="mb-3 flex flex-col gap-3 text-sm">
           <textarea class="rounded border border-border bg-surface p-2" rows={3} placeholder="Search words, AND, OR, NOT" value={query()} onInput={e=>setQuery(e.currentTarget.value)} />
           <Show when={filterError()}><p role="alert" class="text-sm text-red-500">{filterError()}</p></Show>
@@ -213,7 +214,7 @@ function FacebookPosts(): JSX.Element {
         </details>
         </Show>
       </aside>
-      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={app.activeArchiveId()} keyed>{id=>id && <PostTools posts={matching()} selected={selected()} scope={scope()} setScope={setScope} archiveId={id} imageSize={imageSize()} captions={showCaptions()} resolvePost={withCaptions}/>}</Show></Show><div class="px-4 py-2 text-sm flex flex-wrap gap-3 items-center"><span>{matching().length.toLocaleString()} matching · {scopedPosts(matching(),selected(),'selected').length} checked · {postList().length} displayed</span><For each={['all','reverse','clear'] as const}>{action=><button onClick={()=>setSelected(old=>bulkSelection(old,matching().map(p=>p.id),action))}>{action.toUpperCase()}</button>}</For><label>Scope <select value={scope()} onChange={e=>setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label></div>
+      <div class="flex min-w-0 flex-1 flex-col"><Show when={!posts.loading}><Show when={collection.setId!==undefined?-1:app.activeArchiveId()} keyed>{id=> <PostTools posts={matching()} selected={selected()} scope={scope()} setScope={setScope} archiveId={id} imageSize={imageSize()} captions={showCaptions()} resolvePost={withCaptions}/>}</Show></Show><div class="px-4 py-2 text-sm flex flex-wrap gap-3 items-center"><span>{matching().length.toLocaleString()} matching · {scopedPosts(matching(),selected(),'selected').length} checked · {postList().length} displayed</span><For each={['all','reverse','clear'] as const}>{action=><button onClick={()=>setSelected(old=>bulkSelection(old,matching().map(p=>p.id),action))}>{action.toUpperCase()}</button>}</For><label>Scope <select value={scope()} onChange={e=>setScope(e.currentTarget.value as 'filtered'|'selected')}><option value="filtered">All matching posts</option><option value="selected">Checked matching posts</option></select></label></div>
       <div ref={scrollEl} class="min-h-0 flex-1 overflow-y-auto px-4">
         <Show when={!posts.loading} fallback={<SkeletonList rows={5} rowClass="h-40" />}>
           <Show
@@ -237,7 +238,7 @@ function FacebookPosts(): JSX.Element {
                       class="pb-4">
                     <Surface as="div" class="!p-4">
                       <div class="mb-3 text-xs text-muted">
-                        <label class="mr-3"><input type="checkbox" checked={selected().has(post.id)} onChange={e=>{const checked=e.currentTarget.checked;setSelected(old=>{const next=new Set(old);if(checked)next.add(post.id);else next.delete(post.id);return next;});}}/> Select</label>{formatArchiveTimestamp(post.createdAt, { explainMissing: true })}
+                        <label class="mr-3"><input type="checkbox" checked={selected().has(post.id)} onChange={e=>{const checked=e.currentTarget.checked;setSelected(old=>{const next=new Set(old);if(checked)next.add(post.id);else next.delete(post.id);return next;});}}/> Select</label>{formatArchiveTimestamp(post.createdAt, { explainMissing: true })}<Show when={post.archiveId!==undefined}> · Source #{post.archiveId}<Show when={post.mergedPostId}> · Combined with post #{post.mergedPostId} (source #{post.mergedArchiveId})</Show></Show>
                       </div>
                       <Show when={post.title}>
                         <h2 class="mb-2 text-sm font-medium text-ink">{post.title}</h2>
@@ -374,9 +375,8 @@ function InstagramPosts(): JSX.Element {
 
 export default function Posts(): JSX.Element {
   const app = useApp();
-  return (
-    <Show when={app.activeService() === 'facebook'} fallback={<InstagramPosts />}>
-      <FacebookPosts />
-    </Show>
-  );
+  const [params]=useSearchParams();
+  const setId=()=>typeof params.workingSet==='string'&&/^\d+$/.test(params.workingSet)&&Number.isSafeInteger(Number(params.workingSet))?Number(params.workingSet):undefined;
+  return <Show when={setId()} keyed fallback={<Show when={app.activeService()==='facebook'} fallback={<InstagramPosts/>}><FacebookPosts/></Show>}>{id=><FacebookPosts setId={id}/>}</Show>;
+
 }

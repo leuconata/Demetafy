@@ -7,11 +7,11 @@ export type ExportFormat = 'html' | 'json' | 'csv';
 const escapeHtml = (s:string) => s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 // Neutralize spreadsheet formula prefixes, including after whitespace.
 export const csvCell = (s:string) => '"'+(/^[\s\uFEFF]*[=+\-@\t\r\n]/.test(s) ? "'"+s : s).replace(/"/g,'""')+'"';
-export const CSV_COLUMNS=['id','date','title','text','links','media count','media references'] as const;
+export const CSV_COLUMNS=['id','date','title','text','links','media count','media references','source archive','merged post','merged source'] as const;
 export type CsvColumn=typeof CSV_COLUMNS[number];
 export const DEFAULT_CSV_COLUMNS:CsvColumn[]=['id','date','title','text','links','media references'];
 export function csvProfile(posts:readonly FacebookPost[],columns:readonly CsvColumn[],iso=false):string{
- const rows=posts.map(p=>{const stamp=Math.abs(p.createdAt)<10000000000?p.createdAt*1000:p.createdAt;const values:Record<CsvColumn,string>={id:String(p.id),date:iso&&stamp>0&&Number.isFinite(new Date(stamp).getTime())?new Date(stamp).toISOString():formatArchiveTimestamp(p.createdAt,{explainMissing:true}),title:p.title,text:p.text,links:p.links.join('\n'),'media count':String(p.media.length),'media references':p.media.map(m=>m.uri).join('\n')};return columns.map(c=>values[c]);});
+ const rows=posts.map(p=>{const stamp=Math.abs(p.createdAt)<10000000000?p.createdAt*1000:p.createdAt;const values:Record<CsvColumn,string>={id:String(p.id),date:iso&&stamp>0&&Number.isFinite(new Date(stamp).getTime())?new Date(stamp).toISOString():formatArchiveTimestamp(p.createdAt,{explainMissing:true}),title:p.title,text:p.text,links:p.links.join('\n'),'source archive':String(p.archiveId??''),'merged post':String(p.mergedPostId??''),'merged source':String(p.mergedArchiveId??''),'media count':String(p.media.length),'media references':p.media.map(m=>m.uri).join('\n')};return columns.map(c=>values[c]);});
  return '\uFEFF'+[columns,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n')+'\r\n';
 }
 export function serializePosts(posts:readonly FacebookPost[], format:ExportFormat):string {

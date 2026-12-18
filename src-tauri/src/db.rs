@@ -27,7 +27,8 @@ const MIGRATION_0006: &str = include_str!("../migrations/0006_archive_parts.sql"
 const MIGRATION_0007: &str = include_str!("../migrations/0007_facebook_content.sql");
 const MIGRATION_0008: &str = include_str!("../migrations/0008_avatars.sql");
 const MIGRATION_0009: &str = include_str!("../migrations/0009_working_sets.sql");
-pub const SCHEMA_VERSION: i64 = 9;
+const MIGRATION_0010: &str = include_str!("../migrations/0010_post_merges.sql");
+pub const SCHEMA_VERSION: i64 = 10;
 
 /// Open (or create) the index at `path` and apply migrations. `:memory:` is
 /// supported for tests. Mirrors openDb() in src/storage/db.ts.
@@ -80,6 +81,9 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
     }
     if version < 9 {
         tx.execute_batch(MIGRATION_0009)?;
+    }
+    if version < 10 {
+        tx.execute_batch(MIGRATION_0010)?;
     }
     if version < SCHEMA_VERSION {
         // PRAGMA can't take a bound param; SCHEMA_VERSION is a trusted constant.

@@ -50,10 +50,10 @@ jobs:
           cargo test --locked --manifest-path src-tauri/Cargo.toml --target x86_64-pc-windows-msvc --features discovery-preview
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build unsigned discovery NSIS installer
-        if: github.ref == 'refs/heads/feature/d02-2-integration'
+        if: github.ref == 'refs/heads/feature/d02-2-integration' || github.ref == 'refs/heads/feature/d02-8'
         run: node node_modules/@tauri-apps/cli/tauri.js build --ci --config src-tauri/tauri.discovery.release.conf.json --target x86_64-pc-windows-msvc --features discovery-preview --bundles nsis -- --locked
       - name: Stage the preview candidate, notices and SHA-256
-        if: github.ref == 'refs/heads/feature/d02-2-integration'
+        if: github.ref == 'refs/heads/feature/d02-2-integration' || github.ref == 'refs/heads/feature/d02-8'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -61,19 +61,20 @@ jobs:
           $installers = @(Get-ChildItem -LiteralPath $source -Filter '*-setup.exe' -File)
           if ($installers.Count -ne 1) { throw "Expected one NSIS installer, found $($installers.Count)" }
           New-Item -ItemType Directory -Path candidate | Out-Null
-          $name = "Demetafy_D02_6_Preview_x64_$($env:GITHUB_SHA.Substring(0,7))_setup.exe"
+          $stage = if ($env:GITHUB_REF -eq "refs/heads/feature/d02-8") {"D02_8"} else {"D02_6"}
+          $name = "Demetafy_${stage}_Preview_x64_$($env:GITHUB_SHA.Substring(0,7))_setup.exe"
           Copy-Item -LiteralPath $installers[0].FullName -Destination (Join-Path candidate $name)
           Copy-Item LICENSE -Destination candidate/DEMETAFY_LICENSE.txt
           Copy-Item src-tauri/binaries/yt-dlp-notices -Destination candidate/yt-dlp-notices -Recurse
-          Copy-Item docs/development/D02_6_RELEASE_NOTES.txt -Destination candidate/README.txt
+          Copy-Item "docs/development/${stage}_RELEASE_NOTES.txt" -Destination candidate/README.txt
           "Source commit: $env:GITHUB_SHA`r`nWorkflow run: $env:GITHUB_RUN_ID`r`nUnsigned preview; not a production release." | Set-Content candidate/BUILD.txt -Encoding UTF8
           $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path candidate $name)).Hash.ToLowerInvariant()
           "$hash  $name" | Set-Content candidate/SHA256SUMS.txt -Encoding ascii
           Write-Host "Installer SHA-256: $hash"
       - uses: actions/upload-artifact@v4
-        if: github.ref == 'refs/heads/feature/d02-2-integration'
+        if: github.ref == 'refs/heads/feature/d02-2-integration' || github.ref == 'refs/heads/feature/d02-8'
         with:
-          name: Demetafy-D02.6-Windows-x64-preview-${{ github.sha }}
+          name: Demetafy-Discovery-Windows-x64-preview-${{ github.sha }}
           path: candidate/
           if-no-files-found: error
           retention-days: 30
